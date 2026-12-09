@@ -90,9 +90,17 @@ export default function Navbar() {
                 href="/dashboard"
                 className="flex h-10 items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-bold text-amber-300 hover:bg-amber-500/20 transition"
               >
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-black text-black">
-                  {user.name.charAt(0).toUpperCase()}
-                </div>
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="h-6 w-6 rounded-full object-cover border border-amber-400/40"
+                  />
+                ) : (
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-black text-black">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                )}
                 <span className="hidden sm:inline max-w-[110px] truncate">{user.name}</span>
               </Link>
 

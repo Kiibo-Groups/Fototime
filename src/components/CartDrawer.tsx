@@ -18,6 +18,7 @@ export default function CartDrawer() {
     discount,
     total,
     discountPercent,
+    isFullAlbumApplied,
     formatCurrency,
   } = useCart();
   const { t } = useTranslation();
@@ -132,7 +133,10 @@ export default function CartDrawer() {
               {discount > 0 && (
                 <div className="flex justify-between text-emerald-400 font-medium">
                   <span className="flex items-center gap-1">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> {t.cart.packDiscount} ({discountPercent}%):
+                    <CheckCircle2 className="h-3.5 w-3.5" />{' '}
+                    {isFullAlbumApplied
+                      ? 'Precio Álbum Completo / Pack:'
+                      : `${t.cart.packDiscount} (${discountPercent}%):`}
                   </span>
                   <span>-{formatCurrency(discount)}</span>
                 </div>

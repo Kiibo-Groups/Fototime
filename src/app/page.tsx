@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -16,12 +16,22 @@ import {
   Clock,
   CheckCircle2,
 } from 'lucide-react';
-import { mockEvents } from '@/lib/mock-data';
+import { EventItem } from '@/lib/types';
 import { useTranslation } from '@/i18n/LanguageContext';
 
 export default function HomePage() {
   const { t } = useTranslation();
   const [searchTerm, setSearchTerm] = useState('');
+  const [featuredEvents, setFeaturedEvents] = useState<EventItem[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/public/events?limit=3', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : { events: [] }))
+      .then((data) => setFeaturedEvents(data.events || []))
+      .catch(() => setFeaturedEvents([]))
+      .finally(() => setLoadingEvents(false));
+  }, []);
 
   return (
     <div className="relative overflow-hidden">
@@ -133,7 +143,19 @@ export default function HomePage() {
           </div>
 
           <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {mockEvents.slice(0, 3).map((event) => (
+            {loadingEvents ? (
+              Array.from({ length: 3 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-80 animate-pulse rounded-2xl border border-white/[0.06] bg-zinc-900/50"
+                />
+              ))
+            ) : featuredEvents.length === 0 ? (
+              <div className="col-span-full rounded-2xl border border-white/[0.08] bg-zinc-900/40 p-10 text-center text-sm text-gray-400">
+                Aún no hay eventos publicados. ¡Crea el primero desde tu panel de fotógrafo!
+              </div>
+            ) : (
+              featuredEvents.map((event) => (
               <Link
                 key={event.id}
                 href={`/evento/${event.slug}`}
@@ -193,7 +215,8 @@ export default function HomePage() {
                   </div>
                 </div>
               </Link>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </section>

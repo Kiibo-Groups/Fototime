@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import bcrypt from 'bcryptjs';
+import { setSessionCookie, USER_PUBLIC_SELECT } from '@/lib/auth';
 
 export async function POST(req: Request) {
   try {
@@ -23,9 +24,9 @@ export async function POST(req: Request) {
 
     const cleanEmail = email.toLowerCase().trim();
 
-    // Check if user already exists
     const existingUser = await prisma.user.findUnique({
       where: { email: cleanEmail },
+      select: { id: true },
     });
 
     if (existingUser) {
@@ -35,16 +36,24 @@ export async function POST(req: Request) {
       );
     }
 
-    // Generate username if not provided
     const userRole = role === 'CUSTOMER' ? 'CUSTOMER' : 'PHOTOGRAPHER';
-    const finalUsername =
-      username?.trim() ||
-      cleanEmail.split('@')[0] + '-' + Math.floor(1000 + Math.random() * 9000);
+    const baseUsername = (username?.trim() || cleanEmail.split('@')[0])
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '') || 'user';
 
-    // Hash password
+    const existingUsername = await prisma.user.findUnique({
+      where: { username: baseUsername },
+      select: { id: true },
+    });
+
+    const finalUsername = existingUsername
+      ? `${baseUsername}-${Math.floor(1000 + Math.random() * 9000)}`
+      : baseUsername;
+
     const passwordHash = await bcrypt.hash(password, 10);
 
-    // Create user in PostgreSQL
     const user = await prisma.user.create({
       data: {
         name: name.trim(),
@@ -53,28 +62,32 @@ export async function POST(req: Request) {
         role: userRole,
         username: finalUsername,
         phone: phone?.trim() || null,
-        avatarUrl: `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80`,
+        avatarUrl:
+          'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
       },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        username: true,
-        createdAt: true,
-      },
+      select: USER_PUBLIC_SELECT,
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: 'Cuenta creada con éxito en Fototime México.',
       user,
     });
-  } catch (error: any) {
-    console.error('Error in /api/auth/register:', error);
-    return NextResponse.json(
-      { error: error?.message || 'Error interno del servidor al crear la cuenta.' },
-      { status: 500 }
+
+    await setSessionCookie(
+      response,
+      {
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+      },
+      req
     );
+
+    return response;
+  } catch (error: unknown) {
+    console.error('Error in /api/auth/register:', error);
+    const message = error instanceof Error ? error.message : 'Error interno del servidor al crear la cuenta.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

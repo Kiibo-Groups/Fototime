@@ -3,20 +3,22 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import {
-  ShieldCheck,
   CreditCard,
   Lock,
   ArrowLeft,
-  CheckCircle2,
-  Download,
   Mail,
   Sparkles,
   Zap,
+  Tag,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 
 export default function CheckoutPage() {
+  const router = useRouter();
   const { items, subtotal, discount, total, discountPercent, clearCart, formatCurrency } = useCart();
 
   const [name, setName] = useState('');
@@ -24,97 +26,85 @@ export default function CheckoutPage() {
   const [phone, setPhone] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'mercadopago' | 'stripe'>('mercadopago');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isPaid, setIsPaid] = useState(false);
-  const [purchasedItems, setPurchasedItems] = useState(items);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name || !email) return;
+  // Coupon state
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountPct: number } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
 
-    setIsProcessing(true);
-    // Simulate real gateway processing in MXN
-    setTimeout(() => {
-      setPurchasedItems(items);
-      setIsProcessing(false);
-      setIsPaid(true);
-      clearCart();
-    }, 2000);
+  const couponDiscountAmount = appliedCoupon
+    ? Math.round((total * appliedCoupon.discountPct) / 100)
+    : 0;
+  const finalTotal = Math.max(1, total - couponDiscountAmount);
+
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim() || items.length === 0) return;
+    setCouponError(null);
+    setValidatingCoupon(true);
+
+    try {
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: couponInput.trim(),
+          eventId: items[0].event.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAppliedCoupon(null);
+        setCouponError(data.error || 'Cupón no válido.');
+        return;
+      }
+      setAppliedCoupon({ code: data.coupon.code, discountPct: data.coupon.discountPct });
+    } catch {
+      setCouponError('Error al validar cupón.');
+    } finally {
+      setValidatingCoupon(false);
+    }
   };
 
-  if (isPaid) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/10 via-[#11131a] to-[#090a0f] p-8 text-center sm:p-12 shadow-2xl">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-            <CheckCircle2 className="h-10 w-10" />
-          </div>
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !email.trim() || items.length === 0) return;
 
-          <span className="mt-6 inline-block rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-400">
-            ¡Pago Aprobado y Confirmado!
-          </span>
+    setError(null);
+    setIsProcessing(true);
 
-          <h1 className="mt-3 font-display text-3xl font-extrabold text-white">
-            ¡Tus fotos originales están listas!
-          </h1>
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: name,
+          customerEmail: email,
+          customerPhone: phone,
+          photoIds: items.map((i) => i.photo.id),
+          couponCode: appliedCoupon?.code,
+          gateway: paymentMethod,
+        }),
+      });
 
-          <p className="mx-auto mt-3 max-w-md text-xs text-gray-300 leading-relaxed">
-            Hemos acreditado tu pago en Pesos Mexicanos (MXN) mediante {paymentMethod === 'mercadopago' ? 'Mercado Pago México' : 'Stripe'}. Enviamos también un enlace seguro permanente a <strong className="text-white">{email}</strong>.
-          </p>
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo procesar tu orden.');
+      }
 
-          {/* Download Original High-Res Files Grid */}
-          <div className="mt-8 space-y-3 text-left">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">
-              Descarga inmediata de tus {purchasedItems.length} fotos originales en máxima resolución:
-            </h3>
+      clearCart();
 
-            {purchasedItems.map((item, idx) => (
-              <div
-                key={item.photo.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 backdrop-blur-md"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="relative h-12 w-16 overflow-hidden rounded-lg bg-black">
-                    <Image
-                      src={item.photo.url}
-                      alt="Foto comprada"
-                      fill
-                      className="object-cover"
-                    />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-white">
-                      Foto #{idx + 1} {item.photo.dorsal ? `(Dorsal #${item.photo.dorsal})` : ''}
-                    </p>
-                    <p className="text-[11px] text-gray-400">
-                      JPEG • 24.2 MP • 6000x4000 px • Sin marca
-                    </p>
-                  </div>
-                </div>
-
-                <a
-                  href={item.photo.highResUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-black hover:bg-amber-400 active:scale-95 transition"
-                >
-                  <Download className="h-3.5 w-3.5" /> Descargar Original
-                </a>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link
-              href="/explorar"
-              className="w-full sm:w-auto rounded-xl bg-white/[0.08] px-6 py-3 text-xs font-semibold text-white hover:bg-white/[0.15] transition"
-            >
-              Explorar más eventos en México
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
+      if (data.checkoutUrl && data.checkoutUrl.startsWith('http')) {
+        window.location.href = data.checkoutUrl;
+      } else {
+        router.push(data.checkoutUrl || `/descargas/${data.downloadToken}`);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al conectar con la pasarela.');
+      setIsProcessing(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
@@ -134,6 +124,13 @@ export default function CheckoutPage() {
           <p className="mt-1 text-xs text-gray-400">
             Sin registros forzados. Solo tus datos de contacto para enviarte las fotos originales.
           </p>
+
+          {error && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-300">
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+              <span>{error}</span>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-6">
             {/* Contact Details */}
@@ -196,7 +193,6 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Mercado Pago México */}
                 <label
                   onClick={() => setPaymentMethod('mercadopago')}
                   className={`flex cursor-pointer items-center justify-between rounded-xl border p-4 transition ${
@@ -223,7 +219,6 @@ export default function CheckoutPage() {
                   </span>
                 </label>
 
-                {/* Stripe */}
                 <label
                   onClick={() => setPaymentMethod('stripe')}
                   className={`flex cursor-pointer items-center justify-between rounded-xl border p-4 transition ${
@@ -265,12 +260,12 @@ export default function CheckoutPage() {
               {isProcessing ? (
                 <div className="flex items-center gap-2">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-black border-t-transparent" />
-                  <span>Procesando pago seguro...</span>
+                  <span>Generando orden segura...</span>
                 </div>
               ) : (
                 <>
                   <Lock className="h-4 w-4 stroke-[2.2]" />
-                  <span>Pagar Ahora {formatCurrency(total)}</span>
+                  <span>Pagar Ahora {formatCurrency(items.length > 0 ? finalTotal : 0)}</span>
                 </>
               )}
             </button>
@@ -312,6 +307,38 @@ export default function CheckoutPage() {
               </div>
             )}
 
+            {/* Coupon Code Box */}
+            {items.length > 0 && (
+              <div className="border-t border-white/[0.08] pt-3 space-y-2">
+                <label className="text-[11px] font-semibold text-gray-300 flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-amber-400" /> ¿Tienes un cupón de descuento?
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="CÓDIGO"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    className="flex-1 rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-xs text-white font-mono uppercase"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyCoupon}
+                    disabled={validatingCoupon || !couponInput.trim()}
+                    className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/20 disabled:opacity-50"
+                  >
+                    {validatingCoupon ? '...' : 'Aplicar'}
+                  </button>
+                </div>
+                {couponError && <p className="text-[11px] text-red-400">{couponError}</p>}
+                {appliedCoupon && (
+                  <p className="text-[11px] text-emerald-400 flex items-center gap-1 font-semibold">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Cupón {appliedCoupon.code} ({appliedCoupon.discountPct}% OFF) aplicado
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="border-t border-white/[0.08] pt-3 space-y-2 text-xs text-gray-400">
               <div className="flex justify-between">
                 <span>Subtotal ({items.length} fotos):</span>
@@ -327,9 +354,16 @@ export default function CheckoutPage() {
                 </div>
               )}
 
+              {couponDiscountAmount > 0 && appliedCoupon && (
+                <div className="flex justify-between text-emerald-400 font-semibold">
+                  <span>Cupón {appliedCoupon.code} ({appliedCoupon.discountPct}%):</span>
+                  <span>-{formatCurrency(couponDiscountAmount)}</span>
+                </div>
+              )}
+
               <div className="flex justify-between border-t border-white/[0.08] pt-3 text-base font-black text-white">
                 <span>Total a pagar:</span>
-                <span className="text-amber-400">{formatCurrency(total)}</span>
+                <span className="text-amber-400">{formatCurrency(items.length > 0 ? finalTotal : 0)}</span>
               </div>
             </div>
 

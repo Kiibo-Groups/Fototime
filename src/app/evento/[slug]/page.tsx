@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, use } from 'react';
+import React, { useState, useMemo, use, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -14,8 +14,7 @@ import {
   ShoppingBag,
   FilterX,
 } from 'lucide-react';
-import { mockEvents, mockPhotos } from '@/lib/mock-data';
-import { Photo } from '@/lib/types';
+import { EventItem, Photo } from '@/lib/types';
 import WatermarkedPhoto from '@/components/WatermarkedPhoto';
 import LightboxModal from '@/components/LightboxModal';
 import FaceSearchModal from '@/components/FaceSearchModal';
@@ -25,31 +24,43 @@ import { useTranslation } from '@/i18n/LanguageContext';
 export default function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { t } = useTranslation();
   const resolvedParams = use(params);
-  const event = mockEvents.find((e) => e.slug === resolvedParams.slug) || mockEvents[0];
+
+  const [event, setEvent] = useState<EventItem | null>(null);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notFoundError, setNotFoundError] = useState(false);
 
   const [dorsalSearch, setDorsalSearch] = useState('');
   const [selectedTimeRange, setSelectedTimeRange] = useState('ALL');
   const [isFaceModalOpen, setIsFaceModalOpen] = useState(false);
-  const [matchedFaceId, setMatchedFaceId] = useState<string | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
 
-  const { addToCart, formatCurrency } = useCart();
+  const { addFullAlbumToCart, formatCurrency } = useCart();
 
-  // Filter photos by event, dorsal, time, and face matching
+  useEffect(() => {
+    setLoading(true);
+    fetch(`/api/public/events/${encodeURIComponent(resolvedParams.slug)}`, { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) {
+          setNotFoundError(true);
+          return;
+        }
+        const data = await res.json();
+        setEvent(data.event);
+        setPhotos(data.photos || []);
+      })
+      .catch(() => setNotFoundError(true))
+      .finally(() => setLoading(false));
+  }, [resolvedParams.slug]);
+
   const filteredPhotos = useMemo(() => {
-    return mockPhotos.filter((p) => {
-      // 1. Dorsal filter
+    return photos.filter((p) => {
       if (dorsalSearch.trim() && p.dorsal !== dorsalSearch.trim()) {
         return false;
       }
 
-      // 2. Face recognition filter
-      if (matchedFaceId && (!p.faceIds || !p.faceIds.includes(matchedFaceId))) {
-        return false;
-      }
-
-      // 3. Time filter
       if (selectedTimeRange !== 'ALL') {
+        if (!p.capturedAt) return false;
         const [start, end] = selectedTimeRange.split('-');
         if (p.capturedAt < start || p.capturedAt > end) {
           return false;
@@ -58,17 +69,46 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
 
       return true;
     });
-  }, [dorsalSearch, matchedFaceId, selectedTimeRange]);
+  }, [photos, dorsalSearch, selectedTimeRange]);
 
   const handleResetFilters = () => {
     setDorsalSearch('');
     setSelectedTimeRange('ALL');
-    setMatchedFaceId(null);
   };
 
   const handleBuyAll = () => {
-    filteredPhotos.forEach((photo) => addToCart(photo, event));
+    if (!event) return;
+    addFullAlbumToCart(photos, event);
   };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center text-xs text-gray-400">
+        <div className="flex items-center gap-2">
+          <div className="h-4 w-4 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" />
+          <span>Cargando galería oficial...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFoundError || !event) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+        <Camera className="mx-auto h-12 w-12 text-gray-600 mb-3" />
+        <h1 className="font-display text-2xl font-bold text-white">Evento no encontrado</h1>
+        <p className="mt-2 text-xs text-gray-400">
+          Es posible que este álbum aún no esté publicado o el enlace haya cambiado.
+        </p>
+        <Link
+          href="/explorar"
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-bold text-black"
+        >
+          <ArrowLeft className="h-4 w-4" /> Volver a Explorar
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen pb-24">
@@ -101,9 +141,11 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
               <h1 className="mt-3 font-display text-3xl font-extrabold text-white sm:text-4xl">
                 {event.title}
               </h1>
-              <p className="mt-2 text-sm text-gray-300 leading-relaxed">
-                {event.description}
-              </p>
+              {event.description && (
+                <p className="mt-2 text-sm text-gray-300 leading-relaxed">
+                  {event.description}
+                </p>
+              )}
 
               <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-gray-400">
                 <span className="flex items-center gap-1.5">
@@ -118,9 +160,11 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
               </div>
             </div>
 
-            {/* Photographer card & Buy Full Album CTA */}
             <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end gap-3">
-              <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 backdrop-blur-md">
+              <Link
+                href={`/p/${event.photographer.username}`}
+                className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 backdrop-blur-md hover:border-amber-400/40 transition"
+              >
                 <div className="relative h-10 w-10 overflow-hidden rounded-full">
                   <Image
                     src={event.photographer.avatar}
@@ -133,27 +177,27 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
                   <p className="text-xs text-gray-400">{t.gallery.officialPhotographer}</p>
                   <p className="text-sm font-bold text-white">{event.photographer.name}</p>
                 </div>
-              </div>
+              </Link>
 
-              <button
-                onClick={handleBuyAll}
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-2.5 text-xs font-bold text-black shadow-lg shadow-amber-500/20 hover:brightness-110 active:scale-95 transition"
-              >
-                <ShoppingBag className="h-4 w-4 stroke-[2.2]" />
-                <span>{t.gallery.buyFullAlbum} ({formatCurrency(event.fullAlbumPrice)})</span>
-              </button>
+              {filteredPhotos.length > 0 && (
+                <button
+                  onClick={handleBuyAll}
+                  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-2.5 text-xs font-bold text-black shadow-lg shadow-amber-500/20 hover:brightness-110 active:scale-95 transition"
+                >
+                  <ShoppingBag className="h-4 w-4 stroke-[2.2]" />
+                  <span>{t.gallery.buyFullAlbum} ({formatCurrency(event.fullAlbumPrice)})</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Triple Search Toolbar (Dorsal, Selfie, Horario EXIF) */}
+      {/* Triple Search Toolbar */}
       <div className="sticky top-16 z-30 border-b border-white/[0.08] bg-[#0c0e14]/90 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            {/* Left: Search by Dorsal & Selfie Button */}
             <div className="flex flex-wrap items-center gap-2.5">
-              {/* Dorsal search box */}
               <div className="relative flex items-center">
                 <Search className="absolute left-3.5 h-4 w-4 text-amber-400" />
                 <input
@@ -165,20 +209,17 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
                 />
               </div>
 
-              {/* Face Search Button */}
               <button
                 onClick={() => setIsFaceModalOpen(true)}
-                className={`flex h-10 items-center gap-2 rounded-xl border px-4 text-xs font-bold transition shadow-sm ${
-                  matchedFaceId
-                    ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400'
-                    : 'border-white/[0.12] bg-white/[0.04] text-white hover:border-amber-500/40 hover:bg-white/[0.08]'
-                }`}
+                className="flex h-10 items-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-xs font-bold text-white hover:border-amber-500/40 hover:bg-white/[0.08] transition shadow-sm"
               >
                 <ScanFace className="h-4 w-4 text-amber-400" />
-                <span>{matchedFaceId ? t.gallery.faceSearchActive : t.gallery.faceSearchBtn}</span>
+                <span>{t.gallery.faceSearchBtn}</span>
+                <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-300">
+                  BETA
+                </span>
               </button>
 
-              {/* Time Range Filter (EXIF) */}
               <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 h-10">
                 <Clock className="h-4 w-4 text-amber-400 shrink-0" />
                 <select
@@ -187,15 +228,14 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
                   className="bg-transparent text-xs text-gray-200 focus:outline-none cursor-pointer"
                 >
                   <option value="ALL" className="bg-zinc-900">{t.gallery.timeFilterAll}</option>
-                  <option value="08:00-09:00" className="bg-zinc-900">{t.gallery.timeFilterStart}</option>
+                  <option value="06:00-09:00" className="bg-zinc-900">{t.gallery.timeFilterStart}</option>
                   <option value="09:00-09:30" className="bg-zinc-900">{t.gallery.timeFilterMid}</option>
                   <option value="09:30-10:00" className="bg-zinc-900">{t.gallery.timeFilterFinish}</option>
-                  <option value="10:00-11:00" className="bg-zinc-900">{t.gallery.timeFilterCelebration}</option>
+                  <option value="10:00-14:00" className="bg-zinc-900">{t.gallery.timeFilterCelebration}</option>
                 </select>
               </div>
 
-              {/* Reset filter button if any filter is active */}
-              {(dorsalSearch || matchedFaceId || selectedTimeRange !== 'ALL') && (
+              {(dorsalSearch || selectedTimeRange !== 'ALL') && (
                 <button
                   onClick={handleResetFilters}
                   className="flex h-10 items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 text-xs font-medium text-red-300 hover:bg-red-500/20 transition"
@@ -205,7 +245,6 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
               )}
             </div>
 
-            {/* Right: Active status message */}
             <div className="flex items-center gap-3 text-xs text-gray-400">
               <span>
                 {t.gallery.showingCount} <strong className="text-white">{filteredPhotos.length}</strong> {t.common.photos}
@@ -219,7 +258,7 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
         </div>
       </div>
 
-      {/* Photos Masonry / Grid */}
+      {/* Photos Grid */}
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {filteredPhotos.length > 0 ? (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -234,22 +273,27 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
           </div>
         ) : (
           <div className="my-16 rounded-2xl border border-white/[0.08] bg-[#11131a] p-12 text-center">
-            <Search className="mx-auto h-12 w-12 text-gray-600 mb-3" />
-            <h3 className="text-base font-bold text-white">{t.gallery.noPhotosTitle}</h3>
+            <Camera className="mx-auto h-12 w-12 text-gray-600 mb-3" />
+            <h3 className="text-base font-bold text-white">
+              {photos.length === 0 ? 'Aún no hay fotos subidas en este álbum' : t.gallery.noPhotosTitle}
+            </h3>
             <p className="mt-1 text-xs text-gray-400 max-w-md mx-auto">
-              {t.gallery.noPhotosDesc}
+              {photos.length === 0
+                ? 'El fotógrafo todavía está procesando y subiendo las fotografías de este evento.'
+                : t.gallery.noPhotosDesc}
             </p>
-            <button
-              onClick={handleResetFilters}
-              className="mt-5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-black hover:bg-amber-400 transition"
-            >
-              {t.gallery.viewAllPhotos}
-            </button>
+            {(dorsalSearch || selectedTimeRange !== 'ALL') && (
+              <button
+                onClick={handleResetFilters}
+                className="mt-5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-black hover:bg-amber-400 transition"
+              >
+                {t.gallery.viewAllPhotos}
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {/* Lightbox Modal */}
       <LightboxModal
         photo={selectedPhoto}
         photos={filteredPhotos}
@@ -258,11 +302,9 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
         onSelectPhoto={(p) => setSelectedPhoto(p)}
       />
 
-      {/* Face Recognition Modal */}
       <FaceSearchModal
         isOpen={isFaceModalOpen}
         onClose={() => setIsFaceModalOpen(false)}
-        onFindMatch={(faceId) => setMatchedFaceId(faceId)}
       />
     </div>
   );

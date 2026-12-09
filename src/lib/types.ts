@@ -44,7 +44,10 @@ export interface EventItem {
 
 export interface CartItem {
   photo: Photo;
-  event: Pick<EventItem, 'id' | 'title' | 'slug' | 'pricePerPhoto'>;
+  event: Pick<EventItem, 'id' | 'title' | 'slug' | 'pricePerPhoto'> & {
+    fullAlbumPrice?: number;
+    photoCount?: number;
+  };
 }
 
 export interface Order {

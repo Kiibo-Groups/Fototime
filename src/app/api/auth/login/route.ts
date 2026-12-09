@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import bcrypt from 'bcryptjs';
+import { setSessionCookie, USER_PUBLIC_SELECT } from '@/lib/auth';
 
 export async function POST(req: Request) {
   try {
@@ -16,20 +17,22 @@ export async function POST(req: Request) {
 
     const cleanEmail = email.toLowerCase().trim();
 
-    // Find user in PostgreSQL
-    const user = await prisma.user.findUnique({
+    const userRecord = await prisma.user.findUnique({
       where: { email: cleanEmail },
+      select: {
+        ...USER_PUBLIC_SELECT,
+        passwordHash: true,
+      },
     });
 
-    if (!user || !user.passwordHash) {
+    if (!userRecord || !userRecord.passwordHash) {
       return NextResponse.json(
         { error: 'Credenciales inválidas. Verifica tu correo y contraseña.' },
         { status: 401 }
       );
     }
 
-    // Verify password hash
-    const isValid = await bcrypt.compare(password, user.passwordHash);
+    const isValid = await bcrypt.compare(password, userRecord.passwordHash);
     if (!isValid) {
       return NextResponse.json(
         { error: 'Credenciales inválidas. Verifica tu correo y contraseña.' },
@@ -37,18 +40,25 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({
+    const { passwordHash: _, ...publicUser } = userRecord;
+
+    const response = NextResponse.json({
       success: true,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        username: user.username,
-        avatarUrl: user.avatarUrl,
-      },
+      user: publicUser,
     });
-  } catch (error: any) {
+
+    await setSessionCookie(
+      response,
+      {
+        userId: publicUser.id,
+        email: publicUser.email,
+        role: publicUser.role,
+      },
+      req
+    );
+
+    return response;
+  } catch (error) {
     console.error('Error in /api/auth/login:', error);
     return NextResponse.json(
       { error: 'Error del servidor al intentar iniciar sesión.' },

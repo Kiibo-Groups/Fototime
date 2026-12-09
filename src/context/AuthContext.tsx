@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
 export interface AuthUser {
   id: string;
@@ -11,80 +11,86 @@ export interface AuthUser {
   avatarUrl?: string | null;
   phone?: string | null;
   bio?: string | null;
+  instagram?: string | null;
+  website?: string | null;
   clabe?: string | null;
+  watermarkText?: string;
+  watermarkOpacity?: number;
+  plan?: 'STARTER' | 'PRO' | 'AGENCY';
+  trialEndsAt?: string | null;
+  payoutMpAcc?: string | null;
+  payoutStripe?: string | null;
 }
 
 interface AuthContextType {
   user: AuthUser | null;
   isLoading: boolean;
   login: (userData: AuthUser) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   updateUser: (updatedData: Partial<AuthUser>) => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-const STORAGE_KEY = 'fototime_session_user';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Initialize session from localStorage or cookie on mount
-  useEffect(() => {
+  const refreshUser = useCallback(async () => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed && parsed.id) {
-          setUser(parsed);
-        }
+      const res = await fetch('/api/auth/me', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user || null);
+      } else {
+        setUser(null);
       }
     } catch (e) {
-      console.error('Error restoring session from localStorage:', e);
+      console.error('Error verifying session:', e);
+      setUser(null);
     } finally {
       setIsLoading(false);
     }
   }, []);
 
+  useEffect(() => {
+    // Clear legacy client-only storage if present
+    try {
+      localStorage.removeItem('fototime_session_user');
+    } catch {
+      // ignore storage errors
+    }
+    refreshUser();
+  }, [refreshUser]);
+
   const login = (userData: AuthUser) => {
     setUser(userData);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
-      // Also set a document cookie so middleware / server components can read if needed
-      document.cookie = `fototime_user=${encodeURIComponent(
-        JSON.stringify({ id: userData.id, role: userData.role, email: userData.email })
-      )}; path=/; max-age=2592000; SameSite=Lax`;
-    } catch (e) {
-      console.error('Error saving session:', e);
-    }
   };
 
-  const logout = () => {
+  const logout = async () => {
     setUser(null);
     try {
-      localStorage.removeItem(STORAGE_KEY);
-      document.cookie = 'fototime_user=; path=/; max-age=0';
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
     } catch (e) {
-      console.error('Error removing session:', e);
+      console.error('Error signing out:', e);
     }
   };
 
   const updateUser = (updatedData: Partial<AuthUser>) => {
-    setUser((prev) => {
-      if (!prev) return null;
-      const updated = { ...prev, ...updatedData };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch (e) {
-        console.error('Error updating session:', e);
-      }
-      return updated;
-    });
+    setUser((prev) => (prev ? { ...prev, ...updatedData } : null));
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, updateUser, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

@@ -6,6 +6,7 @@ import { CartItem, Photo, EventItem } from '@/lib/types';
 interface CartContextType {
   items: CartItem[];
   addToCart: (photo: Photo, event: EventItem) => void;
+  addFullAlbumToCart: (photos: Photo[], event: EventItem) => void;
   removeFromCart: (photoId: string) => void;
   clearCart: () => void;
   isInCart: (photoId: string) => boolean;
@@ -13,6 +14,7 @@ interface CartContextType {
   discount: number;
   total: number;
   discountPercent: number;
+  isFullAlbumApplied: boolean;
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   toggleCart: () => void;
@@ -25,7 +27,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
 
-  // Load from local storage
   useEffect(() => {
     try {
       const saved = localStorage.getItem('fototime_cart');
@@ -35,7 +36,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Save to local storage
   useEffect(() => {
     try {
       localStorage.setItem('fototime_cart', JSON.stringify(items));
@@ -44,21 +44,31 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items]);
 
+  const toEventSummary = (event: EventItem) => ({
+    id: event.id,
+    title: event.title,
+    slug: event.slug,
+    pricePerPhoto: event.pricePerPhoto,
+    fullAlbumPrice: event.fullAlbumPrice,
+    photoCount: event.photoCount,
+  });
+
   const addToCart = (photo: Photo, event: EventItem) => {
     setItems((prev) => {
       if (prev.some((item) => item.photo.id === photo.id)) return prev;
-      return [
-        ...prev,
-        {
-          photo,
-          event: {
-            id: event.id,
-            title: event.title,
-            slug: event.slug,
-            pricePerPhoto: event.pricePerPhoto,
-          },
-        },
-      ];
+      return [...prev, { photo, event: toEventSummary(event) }];
+    });
+    setIsOpen(true);
+  };
+
+  const addFullAlbumToCart = (photos: Photo[], event: EventItem) => {
+    if (photos.length === 0) return;
+    setItems((prev) => {
+      const existingIds = new Set(prev.map((i) => i.photo.id));
+      const newItems = photos
+        .filter((p) => !existingIds.has(p.id))
+        .map((photo) => ({ photo, event: toEventSummary(event) }));
+      return [...prev, ...newItems];
     });
     setIsOpen(true);
   };
@@ -74,9 +84,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const toggleCart = () => setIsOpen((prev) => !prev);
 
   // Mexican Pesos Pack Discount:
-  // 1-2 fotos: precio base
-  // 3-4 fotos: 15% OFF
-  // 5+ fotos: 25% OFF
+  // 1-2 fotos: precio base | 3-4 fotos: 15% OFF | 5+ fotos: 25% OFF
   const subtotal = items.reduce((acc, item) => acc + item.photo.price, 0);
 
   let discountPercent = 0;
@@ -86,8 +94,44 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     discountPercent = 15;
   }
 
-  const discount = Math.round((subtotal * discountPercent) / 100);
-  const total = subtotal - discount;
+  let total = subtotal - Math.round((subtotal * discountPercent) / 100);
+  let isFullAlbumApplied = false;
+
+  // Check if Full Album price cap applies per event
+  if (items.length > 0) {
+    const byEvent = new Map<string, CartItem[]>();
+    for (const item of items) {
+      const list = byEvent.get(item.event.id) || [];
+      list.push(item);
+      byEvent.set(item.event.id, list);
+    }
+
+    let cappedTotal = 0;
+    for (const [, evItems] of byEvent.entries()) {
+      const evSub = evItems.reduce((acc, it) => acc + it.photo.price, 0);
+      const evAfterPack = evSub - Math.round((evSub * discountPercent) / 100);
+      const fullAlbumPrice = evItems[0]?.event.fullAlbumPrice;
+      const totalInEvent = evItems[0]?.event.photoCount;
+      const hasAllPhotos =
+        typeof totalInEvent === 'number' && totalInEvent > 1 && evItems.length >= totalInEvent;
+
+      if (
+        typeof fullAlbumPrice === 'number' &&
+        fullAlbumPrice > 0 &&
+        (hasAllPhotos || (evItems.length > 1 && evAfterPack > fullAlbumPrice))
+      ) {
+        cappedTotal += Math.min(evAfterPack, fullAlbumPrice);
+        if (fullAlbumPrice <= evAfterPack || hasAllPhotos) {
+          isFullAlbumApplied = true;
+        }
+      } else {
+        cappedTotal += evAfterPack;
+      }
+    }
+    total = cappedTotal;
+  }
+
+  const discount = Math.max(0, subtotal - total);
 
   const formatCurrency = (amount: number) => {
     return `$${amount.toLocaleString('es-MX')} MXN`;
@@ -98,6 +142,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       value={{
         items,
         addToCart,
+        addFullAlbumToCart,
         removeFromCart,
         clearCart,
         isInCart,
@@ -105,6 +150,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         discount,
         total,
         discountPercent,
+        isFullAlbumApplied,
         isOpen,
         setIsOpen,
         toggleCart,
