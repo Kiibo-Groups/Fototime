@@ -57,6 +57,25 @@ async function main() {
   });
 
   console.log(`✅ Evento creado en México: ${event.title} (ID: ${event.id})`);
+
+  // 3. Create SuperAdmin account
+  const adminPasswordHash = await bcrypt.hash('SuperAdmin2026.', 10);
+  const adminUser = await prisma.user.upsert({
+    where: { email: 'admin@fototime.mx' },
+    update: {
+      role: 'ADMIN',
+    },
+    create: {
+      email: 'admin@fototime.mx',
+      passwordHash: adminPasswordHash,
+      name: 'SuperAdmin Fototime',
+      username: 'superadmin',
+      role: 'ADMIN',
+      bio: 'Administrador Global de Fototime México.',
+    },
+  });
+
+  console.log(`🛡️ SuperAdmin listo: ${adminUser.email} (Rol: ${adminUser.role})`);
   console.log('✅ Base de datos sembrada con éxito en MXN.');
 }
 

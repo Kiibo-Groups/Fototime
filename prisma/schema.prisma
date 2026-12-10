@@ -54,6 +54,11 @@ model User {
   trialEndsAt      DateTime?
   payoutMpAcc      String?       // Mercado Pago Collector ID
   payoutStripe     String?       // Stripe Connected Account ID
+  isBanned         Boolean       @default(false)
+  bannedReason     String?
+  customStorageGb  Int?
+  resetToken       String?
+  resetTokenExp    DateTime?
   events           Event[]
   coupons          Coupon[]
   createdAt        DateTime      @default(now())
@@ -145,4 +150,11 @@ model OrderItem {
   photoId   String
   photo     Photo    @relation(fields: [photoId], references: [id])
   unitPrice Decimal  @db.Decimal(10, 2)
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  isSecret  Boolean  @default(false)
+  updatedAt DateTime @updatedAt
 }

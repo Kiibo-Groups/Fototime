@@ -87,7 +87,7 @@ export default function Navbar() {
           {user ? (
             <div className="flex items-center gap-2">
               <Link
-                href="/dashboard"
+                href={user.role === 'ADMIN' ? '/portal-control-ft' : '/dashboard'}
                 className="flex h-10 items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-bold text-amber-300 hover:bg-amber-500/20 transition"
               >
                 {user.avatarUrl ? (

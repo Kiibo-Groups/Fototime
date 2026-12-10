@@ -1,0 +1,1096 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import {
+  TrendingUp,
+  Users,
+  HardDrive,
+  KeyRound,
+  ShoppingBag,
+  CheckCircle2,
+  AlertCircle,
+  Search,
+  Ban,
+  ShieldCheck,
+  Key,
+  Copy,
+  Edit3,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Camera,
+} from 'lucide-react';
+
+export type AdminSectionType =
+  | 'kpis'
+  | 'usuarios'
+  | 'almacenamiento'
+  | 'configuracion'
+  | 'ventas';
+
+interface AdminKPIs {
+  totalUsers: number;
+  photographersCount: number;
+  bannedUsersCount: number;
+  eventsCount: number;
+  publishedEventsCount: number;
+  photosCount: number;
+  paidOrdersCount: number;
+  pendingOrdersCount: number;
+  refundedOrdersCount: number;
+  gmvTotal: number;
+  platformFeeTotal: number;
+  netPayoutsTotal: number;
+}
+
+interface AdminOrder {
+  id: string;
+  customerName: string;
+  customerEmail: string;
+  eventTitle: string;
+  eventSlug: string;
+  photographerName: string;
+  itemsCount: number;
+  totalAmount: number;
+  platformFee: number;
+  netAmount: number;
+  gateway: string;
+  status: string;
+  downloadToken: string;
+  createdAt: string;
+}
+
+interface AdminEvent {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  location: string;
+  isPublished: boolean;
+  pricePerPhoto: number;
+  photographerName: string;
+  photographerUsername: string | null;
+  photosCount: number;
+  ordersCount: number;
+}
+
+interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  username: string | null;
+  role: 'PHOTOGRAPHER' | 'CUSTOMER' | 'ADMIN';
+  plan: 'STARTER' | 'PRO' | 'AGENCY';
+  isBanned: boolean;
+  bannedReason: string | null;
+  customStorageGb: number | null;
+  eventsCount: number;
+  couponsCount: number;
+  createdAt: string;
+}
+
+interface AdminStorageData {
+  global: {
+    originalsCount: number;
+    originalsBytes: number;
+    previewsCount: number;
+    previewsBytes: number;
+    avatarsCount: number;
+    avatarsBytes: number;
+    totalBytes: number;
+  };
+  users: {
+    id: string;
+    name: string;
+    email: string;
+    username: string | null;
+    plan: string;
+    customStorageGb: number | null;
+    limitGb: number;
+    eventsCount: number;
+    photosCount: number;
+    originalsBytes: number;
+    previewsBytes: number;
+    totalBytes: number;
+    usagePercent: number;
+  }[];
+}
+
+interface SettingItem {
+  value: string;
+  isSecret: boolean;
+  configured: boolean;
+  source: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return '0 MB';
+  const k = 1024;
+  if (bytes < k * k) return `${(bytes / k).toFixed(1)} KB`;
+  if (bytes < k * k * k) return `${(bytes / (k * k)).toFixed(2)} MB`;
+  return `${(bytes / (k * k * k)).toFixed(2)} GB`;
+}
+
+export default function AdminSection({ section }: { section: AdminSectionType }) {
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Data states
+  const [kpis, setKpis] = useState<AdminKPIs | null>(null);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [events, setEvents] = useState<AdminEvent[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [storage, setStorage] = useState<AdminStorageData | null>(null);
+  const [settings, setSettings] = useState<Record<string, SettingItem>>({});
+  const [settingsForm, setSettingsForm] = useState<Record<string, string>>({});
+
+  // Users filters & edit modal
+  const [userQuery, setUserQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState<string>('ALL');
+  const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
+  const [editUserName, setEditUserName] = useState('');
+  const [editUserRole, setEditUserRole] = useState<'PHOTOGRAPHER' | 'CUSTOMER' | 'ADMIN'>('PHOTOGRAPHER');
+  const [editUserPlan, setEditUserPlan] = useState<'STARTER' | 'PRO' | 'AGENCY'>('STARTER');
+  const [editUserQuota, setEditUserQuota] = useState('');
+  const [tempPasswordBanner, setTempPasswordBanner] = useState<{ email: string; password: string } | null>(null);
+  const [savingConfig, setSavingConfig] = useState(false);
+
+  const showToast = useCallback((type: 'success' | 'error', text: string) => {
+    setFeedback({ type, text });
+    setTimeout(() => {
+      setFeedback((prev) => (prev?.text === text ? null : prev));
+    }, 4500);
+  }, []);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      if (section === 'kpis' || section === 'ventas') {
+        const res = await fetch('/api/admin/summary', { credentials: 'include', cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          setKpis(data.kpis);
+          setOrders(data.recentOrders || []);
+          setEvents(data.recentEvents || []);
+        }
+      } else if (section === 'usuarios') {
+        const res = await fetch('/api/admin/users', { credentials: 'include', cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          setUsers(data.users || []);
+        }
+      } else if (section === 'almacenamiento') {
+        const res = await fetch('/api/admin/storage', { credentials: 'include', cache: 'no-store' });
+        if (res.ok) {
+          setStorage(await res.json());
+        }
+      } else if (section === 'configuracion') {
+        const res = await fetch('/api/admin/settings', { credentials: 'include', cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          setSettings(data.settings || {});
+          const initialForm: Record<string, string> = {};
+          for (const [k, v] of Object.entries(data.settings || {}) as [string, SettingItem][]) {
+            initialForm[k] = v.value;
+          }
+          setSettingsForm(initialForm);
+        }
+      }
+    } catch (e) {
+      console.error('Error loading admin data:', e);
+    } finally {
+      setLoading(false);
+    }
+  }, [section]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const openEditUser = (u: AdminUser) => {
+    setEditingUser(u);
+    setEditUserName(u.name);
+    setEditUserRole(u.role);
+    setEditUserPlan(u.plan);
+    setEditUserQuota(u.customStorageGb ? String(u.customStorageGb) : '');
+  };
+
+  const handleSaveUserEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    try {
+      const res = await fetch(`/api/admin/users/${editingUser.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: editUserName,
+          role: editUserRole,
+          plan: editUserPlan,
+          customStorageGb: editUserQuota ? Number(editUserQuota) : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error al actualizar usuario.');
+      setUsers((prev) => prev.map((u) => (u.id === editingUser.id ? { ...u, ...data.user } : u)));
+      setEditingUser(null);
+      showToast('success', `Usuario ${data.user.email} actualizado.`);
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al actualizar.');
+    }
+  };
+
+  const handleToggleBan = async (u: AdminUser) => {
+    const nextBan = !u.isBanned;
+    const reason = nextBan
+      ? window.prompt(`Motivo de suspensión para ${u.email}:`, 'Incumplimiento de términos') || 'Suspendido por administración'
+      : null;
+
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ isBanned: nextBan, bannedReason: reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error al cambiar estado de baneo.');
+      setUsers((prev) => prev.map((item) => (item.id === u.id ? { ...item, ...data.user } : item)));
+      showToast('success', nextBan ? `Cuenta ${u.email} suspendida.` : `Cuenta ${u.email} reactivada.`);
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al actualizar baneo.');
+    }
+  };
+
+  const handleResetUserPassword = async (u: AdminUser) => {
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ generateTempPassword: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error al generar contraseña.');
+      setTempPasswordBanner({ email: u.email, password: data.tempPassword });
+      showToast('success', `Contraseña temporal generada para ${u.email}.`);
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al restablecer clave.');
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingConfig(true);
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(settingsForm),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error al guardar configuración.');
+      await loadData();
+      showToast('success', '¡Configuraciones y API Keys cifradas guardadas en PostgreSQL!');
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al guardar.');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleToggleEventModeration = async (ev: AdminEvent) => {
+    try {
+      const res = await fetch(`/api/admin/events/${ev.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ isPublished: !ev.isPublished }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error al moderar.');
+      setEvents((prev) =>
+        prev.map((item) => (item.id === ev.id ? { ...item, isPublished: data.event.isPublished } : item))
+      );
+      showToast('success', data.event.isPublished ? 'Álbum publicado.' : 'Álbum ocultado.');
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al moderar evento.');
+    }
+  };
+
+  const handleOrderStatusChange = async (orderId: string, status: string) => {
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error('Error al actualizar orden.');
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
+      showToast('success', `Orden actualizada a ${status}.`);
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al actualizar orden.');
+    }
+  };
+
+  const filteredUsers = users.filter((u) => {
+    const matchRole = roleFilter === 'ALL' || u.role === roleFilter;
+    const q = userQuery.toLowerCase().trim();
+    const matchQuery =
+      !q ||
+      u.email.toLowerCase().includes(q) ||
+      u.name.toLowerCase().includes(q) ||
+      (u.username || '').toLowerCase().includes(q);
+    return matchRole && matchQuery;
+  });
+
+  return (
+    <>
+      {feedback && (
+        <div
+          className={`flex items-center gap-2.5 rounded-xl border p-3.5 text-xs font-semibold ${
+            feedback.type === 'success'
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+              : 'border-red-500/30 bg-red-500/10 text-red-300'
+          }`}
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 1. RESUMEN Y KPIS                                              */}
+      {/* ============================================================== */}
+      {section === 'kpis' && (
+        <div className="space-y-6">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
+              Control Ejecutivo
+            </span>
+            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold text-white">
+              KPIs Globales de Fototime MX
+            </h1>
+            <p className="text-xs text-gray-400">
+              Métricas en tiempo real de ingresos, comisiones netas, usuarios y volumen de fotos.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5">
+              <span className="text-xs text-gray-400 font-medium">Volumen Bruto (GMV)</span>
+              <p className="mt-2 font-display text-3xl font-black text-white">
+                {loading ? '—' : `$${(kpis?.gmvTotal ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`}{' '}
+                <span className="text-xs font-normal text-gray-400">MXN</span>
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+              <span className="text-xs text-emerald-300 font-medium">Ganancia Neta Plataforma (Fees)</span>
+              <p className="mt-2 font-display text-3xl font-black text-emerald-400">
+                {loading ? '—' : `$${(kpis?.platformFeeTotal ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`}{' '}
+                <span className="text-xs font-normal text-emerald-300/80">MXN</span>
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5">
+              <span className="text-xs text-gray-400 font-medium">Neto a Fotógrafos</span>
+              <p className="mt-2 font-display text-3xl font-black text-amber-400">
+                {loading ? '—' : `$${(kpis?.netPayoutsTotal ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`}{' '}
+                <span className="text-xs font-normal text-gray-400">MXN</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4">
+              <span className="text-[10px] font-bold uppercase text-gray-400">Usuarios Totales</span>
+              <p className="mt-2 font-display text-2xl font-black text-white">
+                {loading ? '—' : kpis?.totalUsers ?? 0}
+              </p>
+              <p className="text-[11px] text-gray-500 mt-1">
+                {kpis?.photographersCount ?? 0} fotógrafos · {kpis?.bannedUsersCount ?? 0} baneados
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4">
+              <span className="text-[10px] font-bold uppercase text-gray-400">Álbumes</span>
+              <p className="mt-2 font-display text-2xl font-black text-white">
+                {loading ? '—' : kpis?.eventsCount ?? 0}
+              </p>
+              <p className="text-[11px] text-gray-500 mt-1">
+                {kpis?.publishedEventsCount ?? 0} publicados
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4">
+              <span className="text-[10px] font-bold uppercase text-gray-400">Fotos Alojadas</span>
+              <p className="mt-2 font-display text-2xl font-black text-white">
+                {loading ? '—' : (kpis?.photosCount ?? 0).toLocaleString('es-MX')}
+              </p>
+              <p className="text-[11px] text-gray-500 mt-1">DigitalOcean Spaces</p>
+            </div>
+
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4">
+              <span className="text-[10px] font-bold uppercase text-gray-400">Órdenes Pagadas</span>
+              <p className="mt-2 font-display text-2xl font-black text-white">
+                {loading ? '—' : kpis?.paidOrdersCount ?? 0}
+              </p>
+              <p className="text-[11px] text-gray-500 mt-1">
+                {kpis?.pendingOrdersCount ?? 0} pendientes · {kpis?.refundedOrdersCount ?? 0} reembolsadas
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              href="/portal-control-ft/usuarios"
+              className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 hover:border-amber-400/40 transition"
+            >
+              <Users className="h-5 w-5 text-amber-400" />
+              <h3 className="mt-3 text-sm font-bold text-white">Gestionar Usuarios</h3>
+              <p className="mt-1 text-xs text-gray-400">Baneos, planes y claves temporales</p>
+            </Link>
+            <Link
+              href="/portal-control-ft/almacenamiento"
+              className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 hover:border-amber-400/40 transition"
+            >
+              <HardDrive className="h-5 w-5 text-amber-400" />
+              <h3 className="mt-3 text-sm font-bold text-white">Almacenamiento Global</h3>
+              <p className="mt-1 text-xs text-gray-400">Consumo del bucket y por fotógrafo</p>
+            </Link>
+            <Link
+              href="/portal-control-ft/configuracion"
+              className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 hover:border-amber-400/40 transition"
+            >
+              <KeyRound className="h-5 w-5 text-amber-400" />
+              <h3 className="mt-3 text-sm font-bold text-white">API Keys y Fees</h3>
+              <p className="mt-1 text-xs text-gray-400">Mercado Pago, Stripe y comisiones</p>
+            </Link>
+            <Link
+              href="/portal-control-ft/ventas"
+              className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 hover:border-amber-400/40 transition"
+            >
+              <ShoppingBag className="h-5 w-5 text-amber-400" />
+              <h3 className="mt-3 text-sm font-bold text-white">Órdenes y Eventos</h3>
+              <p className="mt-1 text-xs text-gray-400">Auditoría y moderación</p>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 2. USUARIOS, BANEOS Y RECUPERACIÓN                             */}
+      {/* ============================================================== */}
+      {section === 'usuarios' && (
+        <div className="space-y-6">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-white">
+              Gestión de Usuarios, Baneos y Recuperación
+            </h1>
+            <p className="text-xs text-gray-400">
+              Administra fotógrafos, clientes, asigna planes, suspende cuentas o genera contraseñas temporales.
+            </p>
+          </div>
+
+          {tempPasswordBanner && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-xs">
+              <div>
+                <p className="font-bold text-amber-300">
+                  Contraseña temporal generada para {tempPasswordBanner.email}:
+                </p>
+                <p className="mt-1 font-mono text-sm font-black text-white select-all">
+                  {tempPasswordBanner.password}
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  navigator.clipboard?.writeText(tempPasswordBanner.password);
+                  showToast('success', 'Contraseña copiada al portapapeles.');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 font-bold text-black hover:bg-amber-300"
+              >
+                <Copy className="h-3.5 w-3.5" /> Copiar
+              </button>
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Buscar por nombre, correo o @usuario..."
+                value={userQuery}
+                onChange={(e) => setUserQuery(e.target.value)}
+                className="w-full rounded-xl border border-white/[0.1] bg-[#11131a] pl-10 pr-4 py-2.5 text-xs text-white"
+              />
+            </div>
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="rounded-xl border border-white/[0.1] bg-[#11131a] px-3 py-2.5 text-xs text-white"
+            >
+              <option value="ALL">Todos los roles</option>
+              <option value="PHOTOGRAPHER">Fotógrafos</option>
+              <option value="CUSTOMER">Compradores</option>
+            </select>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
+                <tr>
+                  <th className="p-3.5 font-semibold">Usuario</th>
+                  <th className="p-3.5 font-semibold">Rol / Plan</th>
+                  <th className="p-3.5 font-semibold">Álbumes</th>
+                  <th className="p-3.5 font-semibold">Estado</th>
+                  <th className="p-3.5 font-semibold">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-gray-300">
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="p-8 text-center text-gray-400">Cargando usuarios...</td>
+                  </tr>
+                ) : (
+                  filteredUsers.map((u) => (
+                    <tr key={u.id} className="hover:bg-white/[0.02]">
+                      <td className="p-3.5">
+                        <p className="font-bold text-white">{u.name}</p>
+                        <p className="text-[11px] text-gray-400">{u.email}</p>
+                        {u.username && (
+                          <p className="text-[10px] font-mono text-amber-400">@{u.username}</p>
+                        )}
+                      </td>
+                      <td className="p-3.5">
+                        <span className="rounded bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold text-white">
+                          {u.role}
+                        </span>
+                        <span className="ml-1.5 rounded bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                          {u.plan}
+                        </span>
+                        {u.customStorageGb && (
+                          <p className="text-[10px] text-emerald-400 mt-1">Cuota: {u.customStorageGb} GB</p>
+                        )}
+                      </td>
+                      <td className="p-3.5">{u.eventsCount}</td>
+                      <td className="p-3.5">
+                        {u.isBanned ? (
+                          <div>
+                            <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-bold text-red-400">
+                              Baneado
+                            </span>
+                            {u.bannedReason && (
+                              <p className="text-[10px] text-red-300/80 mt-1 max-w-[160px] truncate">
+                                {u.bannedReason}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                            Activo
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            onClick={() => openEditUser(u)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-gray-200 hover:bg-white/[0.12]"
+                          >
+                            <Edit3 className="h-3 w-3" /> Editar
+                          </button>
+                          <button
+                            onClick={() => handleResetUserPassword(u)}
+                            title="Generar contraseña temporal"
+                            className="inline-flex items-center gap-1 rounded-lg bg-amber-400/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-400/25"
+                          >
+                            <Key className="h-3 w-3" /> Clave Temp
+                          </button>
+                          <button
+                            onClick={() => handleToggleBan(u)}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                              u.isBanned
+                                ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                                : 'bg-red-500/15 text-red-300 hover:bg-red-500/25'
+                            }`}
+                          >
+                            {u.isBanned ? (
+                              <>
+                                <ShieldCheck className="h-3 w-3" /> Desbanear
+                              </>
+                            ) : (
+                              <>
+                                <Ban className="h-3 w-3" /> Banear
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 3. ALMACENAMIENTO GLOBAL SPACES                                */}
+      {/* ============================================================== */}
+      {section === 'almacenamiento' && (
+        <div className="space-y-6">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-white">
+              Gestor Global de Almacenamiento (DigitalOcean Spaces)
+            </h1>
+            <p className="text-xs text-gray-400">
+              Consumo real del bucket completo y desglose por fotógrafo.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4">
+              <span className="text-[10px] font-bold uppercase text-amber-300">Total Bucket Spaces</span>
+              <p className="mt-2 font-display text-2xl font-black text-white">
+                {loading ? '—' : formatBytes(storage?.global.totalBytes ?? 0)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4">
+              <span className="text-[10px] font-bold uppercase text-gray-400">Originales Privados</span>
+              <p className="mt-2 font-display text-2xl font-black text-white">
+                {loading ? '—' : formatBytes(storage?.global.originalsBytes ?? 0)}
+              </p>
+              <p className="text-[11px] text-gray-500 mt-1">{storage?.global.originalsCount ?? 0} archivos</p>
+            </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4">
+              <span className="text-[10px] font-bold uppercase text-gray-400">Previews WebP</span>
+              <p className="mt-2 font-display text-2xl font-black text-white">
+                {loading ? '—' : formatBytes(storage?.global.previewsBytes ?? 0)}
+              </p>
+              <p className="text-[11px] text-gray-500 mt-1">{storage?.global.previewsCount ?? 0} archivos</p>
+            </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4">
+              <span className="text-[10px] font-bold uppercase text-gray-400">Avatares</span>
+              <p className="mt-2 font-display text-2xl font-black text-white">
+                {loading ? '—' : formatBytes(storage?.global.avatarsBytes ?? 0)}
+              </p>
+              <p className="text-[11px] text-gray-500 mt-1">{storage?.global.avatarsCount ?? 0} archivos</p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
+                <tr>
+                  <th className="p-3.5 font-semibold">Fotógrafo</th>
+                  <th className="p-3.5 font-semibold">Plan / Cuota</th>
+                  <th className="p-3.5 font-semibold">Fotos</th>
+                  <th className="p-3.5 font-semibold">Originales</th>
+                  <th className="p-3.5 font-semibold">Total Usado</th>
+                  <th className="p-3.5 font-semibold">% Uso</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-gray-300">
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-center text-gray-400">Escaneando bucket...</td>
+                  </tr>
+                ) : (
+                  (storage?.users || []).map((u) => (
+                    <tr key={u.id} className="hover:bg-white/[0.02]">
+                      <td className="p-3.5">
+                        <p className="font-bold text-white">{u.name}</p>
+                        <p className="text-[11px] text-gray-400">{u.email}</p>
+                      </td>
+                      <td className="p-3.5">
+                        <span className="font-bold text-amber-400">{u.plan}</span> ({u.limitGb} GB)
+                      </td>
+                      <td className="p-3.5">{u.photosCount}</td>
+                      <td className="p-3.5">{formatBytes(u.originalsBytes)}</td>
+                      <td className="p-3.5 font-bold text-white">{formatBytes(u.totalBytes)}</td>
+                      <td className="p-3.5 text-amber-300 font-bold">{u.usagePercent}%</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 4. CONFIGURACIÓN DE API KEYS Y COMISIONES                      */}
+      {/* ============================================================== */}
+      {section === 'configuracion' && (
+        <form onSubmit={handleSaveSettings} className="space-y-6">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-white">
+              API Keys de Pagos, Correo y Comisiones
+            </h1>
+            <p className="text-xs text-gray-400">
+              Todas las llaves secretas se cifran con AES-256-GCM en PostgreSQL antes de guardarse. Si dejas un campo enmascarado (<code className="text-amber-300">••••</code>), conserva el valor actual.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Mercado Pago */}
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs">
+              <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                <h2 className="text-sm font-bold text-white">Mercado Pago México</h2>
+                <span className="rounded-full bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-bold text-sky-300">
+                  {settings.MERCADOPAGO_ACCESS_TOKEN?.configured ? 'Configurado ✓' : 'Sin token'}
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-gray-300 font-semibold mb-1">Entorno</label>
+                <select
+                  value={settingsForm.MERCADOPAGO_MODE || 'sandbox'}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, MERCADOPAGO_MODE: e.target.value })}
+                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                >
+                  <option value="sandbox">Sandbox (Pruebas)</option>
+                  <option value="production">Producción (Real MXN)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-gray-300 font-semibold mb-1">Public Key</label>
+                <input
+                  type="text"
+                  placeholder="APP_USR-..."
+                  value={settingsForm.NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY || ''}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-300 font-semibold mb-1">Access Token (Cifrado)</label>
+                <input
+                  type="text"
+                  placeholder="APP_USR-..."
+                  value={settingsForm.MERCADOPAGO_ACCESS_TOKEN || ''}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, MERCADOPAGO_ACCESS_TOKEN: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-300 font-semibold mb-1">Webhook Secret (Opcional)</label>
+                <input
+                  type="text"
+                  placeholder="Firma webhook"
+                  value={settingsForm.MERCADOPAGO_WEBHOOK_SECRET || ''}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, MERCADOPAGO_WEBHOOK_SECRET: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                />
+              </div>
+            </div>
+
+            {/* Stripe, Email & Fees */}
+            <div className="space-y-6">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs">
+                <h2 className="text-sm font-bold text-white border-b border-white/[0.06] pb-3">
+                  Comisiones de Plataforma (%)
+                </h2>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Starter %</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={settingsForm.FEE_STARTER_PCT || '12'}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, FEE_STARTER_PCT: e.target.value })}
+                      className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Pro %</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={settingsForm.FEE_PRO_PCT || '6'}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, FEE_PRO_PCT: e.target.value })}
+                      className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Agencia %</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={settingsForm.FEE_AGENCY_PCT || '3.5'}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, FEE_AGENCY_PCT: e.target.value })}
+                      className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs">
+                <h2 className="text-sm font-bold text-white border-b border-white/[0.06] pb-3">
+                  Stripe & Correo Transaccional (Resend)
+                </h2>
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">Stripe Secret Key (Cifrado)</label>
+                  <input
+                    type="text"
+                    placeholder="sk_test_..."
+                    value={settingsForm.STRIPE_SECRET_KEY || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, STRIPE_SECRET_KEY: e.target.value })}
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">Resend API Key (Cifrado)</label>
+                  <input
+                    type="text"
+                    placeholder="re_..."
+                    value={settingsForm.RESEND_API_KEY || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, RESEND_API_KEY: e.target.value })}
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">Correo Remitente</label>
+                  <input
+                    type="email"
+                    value={settingsForm.EMAIL_FROM || 'hola@fototime.mx'}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, EMAIL_FROM: e.target.value })}
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingConfig}
+            className="rounded-xl bg-amber-400 px-6 py-3 text-xs font-bold text-black hover:bg-amber-300 transition disabled:opacity-50"
+          >
+            {savingConfig ? 'Cifrando y guardando...' : 'Guardar Configuración Global'}
+          </button>
+        </form>
+      )}
+
+      {/* ============================================================== */}
+      {/* 5. AUDITORÍA DE ÓRDENES Y MODERACIÓN DE EVENTOS                */}
+      {/* ============================================================== */}
+      {section === 'ventas' && (
+        <div className="space-y-8">
+          <div>
+            <h1 className="font-display text-2xl font-bold text-white">
+              Auditoría Global de Órdenes y Eventos
+            </h1>
+            <p className="text-xs text-gray-400">
+              Supervisa todas las compras de Fototime México y modera álbumes publicados.
+            </p>
+          </div>
+
+          {/* Global Orders */}
+          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
+            <div className="border-b border-white/[0.08] p-4 font-bold text-sm text-white">
+              Últimas Órdenes ({orders.length})
+            </div>
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
+                <tr>
+                  <th className="p-3.5 font-semibold">Comprador</th>
+                  <th className="p-3.5 font-semibold">Evento / Fotógrafo</th>
+                  <th className="p-3.5 font-semibold">Total / Fee</th>
+                  <th className="p-3.5 font-semibold">Estado</th>
+                  <th className="p-3.5 font-semibold">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-gray-300">
+                {orders.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-8 text-center text-gray-400">Sin órdenes aún.</td>
+                  </tr>
+                ) : (
+                  orders.map((o) => (
+                    <tr key={o.id} className="hover:bg-white/[0.02]">
+                      <td className="p-3.5">
+                        <p className="font-bold text-white">{o.customerName}</p>
+                        <p className="text-[11px] text-gray-400">{o.customerEmail}</p>
+                      </td>
+                      <td className="p-3.5">
+                        <p className="text-white">{o.eventTitle}</p>
+                        <p className="text-[11px] text-gray-400">{o.photographerName} · {o.itemsCount} foto(s)</p>
+                      </td>
+                      <td className="p-3.5">
+                        <p className="font-bold text-amber-400">${o.totalAmount} MXN</p>
+                        <p className="text-[10px] text-emerald-400">Fee: ${o.platformFee} MXN</p>
+                      </td>
+                      <td className="p-3.5">
+                        <select
+                          value={o.status}
+                          onChange={(e) => handleOrderStatusChange(o.id, e.target.value)}
+                          className="rounded-lg border border-white/[0.1] bg-black/50 px-2 py-1 text-[11px] text-white"
+                        >
+                          <option value="PENDING">PENDING</option>
+                          <option value="PAID">PAID</option>
+                          <option value="FAILED">FAILED</option>
+                          <option value="REFUNDED">REFUNDED</option>
+                        </select>
+                      </td>
+                      <td className="p-3.5">
+                        <Link
+                          href={`/descargas/${o.downloadToken}`}
+                          target="_blank"
+                          className="inline-flex items-center gap-1 text-amber-400 hover:underline"
+                        >
+                          <span>Descargas</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Events Moderation */}
+          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
+            <div className="border-b border-white/[0.08] p-4 font-bold text-sm text-white flex items-center gap-2">
+              <Camera className="h-4 w-4 text-amber-400" /> Moderación de Álbumes ({events.length})
+            </div>
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
+                <tr>
+                  <th className="p-3.5 font-semibold">Álbum</th>
+                  <th className="p-3.5 font-semibold">Fotógrafo</th>
+                  <th className="p-3.5 font-semibold">Fotos / Precio</th>
+                  <th className="p-3.5 font-semibold">Visibilidad</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-gray-300">
+                {events.map((ev) => (
+                  <tr key={ev.id} className="hover:bg-white/[0.02]">
+                    <td className="p-3.5">
+                      <Link href={`/evento/${ev.slug}`} target="_blank" className="font-bold text-white hover:text-amber-400">
+                        {ev.title}
+                      </Link>
+                      <p className="text-[11px] text-gray-400">{ev.location}</p>
+                    </td>
+                    <td className="p-3.5">{ev.photographerName}</td>
+                    <td className="p-3.5">{ev.photosCount} fotos · ${ev.pricePerPhoto} MXN</td>
+                    <td className="p-3.5">
+                      <button
+                        onClick={() => handleToggleEventModeration(ev)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-bold ${
+                          ev.isPublished
+                            ? 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'
+                            : 'bg-zinc-800 text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        {ev.isPublished ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                        <span>{ev.isPublished ? 'Publicado' : 'Oculto'}</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Editar Usuario */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleSaveUserEdit}
+            className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#11131a] p-6 shadow-2xl space-y-4 text-xs"
+          >
+            <h3 className="text-base font-bold text-white">Editar Usuario: {editingUser.email}</h3>
+
+            <div>
+              <label className="block text-gray-300 font-semibold mb-1">Nombre</label>
+              <input
+                type="text"
+                required
+                value={editUserName}
+                onChange={(e) => setEditUserName(e.target.value)}
+                className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-gray-300 font-semibold mb-1">Rol</label>
+                <select
+                  value={editUserRole}
+                  onChange={(e) => setEditUserRole(e.target.value as 'PHOTOGRAPHER' | 'CUSTOMER' | 'ADMIN')}
+                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                >
+                  <option value="PHOTOGRAPHER">PHOTOGRAPHER</option>
+                  <option value="CUSTOMER">CUSTOMER</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-300 font-semibold mb-1">Plan</label>
+                <select
+                  value={editUserPlan}
+                  onChange={(e) => setEditUserPlan(e.target.value as 'STARTER' | 'PRO' | 'AGENCY')}
+                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                >
+                  <option value="STARTER">STARTER</option>
+                  <option value="PRO">PRO</option>
+                  <option value="AGENCY">AGENCY</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-gray-300 font-semibold mb-1">
+                Cuota de Almacenamiento Personalizada (GB, opcional)
+              </label>
+              <input
+                type="number"
+                min="1"
+                placeholder="Vacío = usar límite del plan"
+                value={editUserQuota}
+                onChange={(e) => setEditUserQuota(e.target.value)}
+                className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="rounded-xl border border-white/[0.1] px-4 py-2 font-semibold text-gray-300"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-amber-400 px-5 py-2 font-bold text-black hover:bg-amber-300"
+              >
+                Guardar Cambios
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}

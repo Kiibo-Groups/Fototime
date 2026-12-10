@@ -40,6 +40,17 @@ export async function POST(req: Request) {
       );
     }
 
+    if (userRecord.isBanned) {
+      return NextResponse.json(
+        {
+          error: userRecord.bannedReason
+            ? `Tu cuenta ha sido suspendida. Motivo: ${userRecord.bannedReason}`
+            : 'Tu cuenta ha sido suspendida por el administrador.',
+        },
+        { status: 403 }
+      );
+    }
+
     const { passwordHash: _, ...publicUser } = userRecord;
 
     const response = NextResponse.json({

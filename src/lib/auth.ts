@@ -27,6 +27,9 @@ export const USER_PUBLIC_SELECT = {
   trialEndsAt: true,
   payoutMpAcc: true,
   payoutStripe: true,
+  isBanned: true,
+  bannedReason: true,
+  customStorageGb: true,
   createdAt: true,
 } as const;
 
@@ -73,8 +76,17 @@ export async function getSessionUser() {
   const payload = await getSessionPayload();
   if (!payload) return null;
 
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: payload.userId },
     select: USER_PUBLIC_SELECT,
   });
+
+  if (!user || user.isBanned) return null;
+  return user;
+}
+
+export async function requireAdminUser() {
+  const user = await getSessionUser();
+  if (!user || user.role !== 'ADMIN') return null;
+  return user;
 }

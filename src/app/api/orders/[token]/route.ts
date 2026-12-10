@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { getMercadoPagoConfig } from '@/lib/settings';
 
 export async function GET(
   _req: Request,
@@ -41,7 +42,8 @@ export async function GET(
     }
 
     const isPaid = order.status === 'PAID';
-    const sandboxModeAvailable = !process.env.MERCADOPAGO_ACCESS_TOKEN?.trim();
+    const mpConfig = await getMercadoPagoConfig();
+    const sandboxModeAvailable = !mpConfig.accessToken;
 
     return NextResponse.json({
       order: {

@@ -8,13 +8,14 @@ import CartDrawer from '@/components/CartDrawer';
 
 export default function AppLayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isDashboard = pathname?.startsWith('/dashboard');
+  const isFullscreenPanel =
+    pathname?.startsWith('/dashboard') || pathname?.startsWith('/portal-control-ft');
 
   return (
     <div className="flex min-h-screen flex-col">
-      {!isDashboard && <Navbar />}
+      {!isFullscreenPanel && <Navbar />}
       <main className="flex-1">{children}</main>
-      {!isDashboard && <Footer />}
+      {!isFullscreenPanel && <Footer />}
       <CartDrawer />
     </div>
   );

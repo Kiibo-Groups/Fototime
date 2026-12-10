@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { getMercadoPagoConfig } from '@/lib/settings';
 
 export async function POST(req: Request) {
   try {
-    const mpAccessToken = process.env.MERCADOPAGO_ACCESS_TOKEN?.trim();
+    const mpConfig = await getMercadoPagoConfig();
+    const mpAccessToken = mpConfig.accessToken;
     if (!mpAccessToken) {
       return NextResponse.json({ error: 'Mercado Pago not configured' }, { status: 400 });
     }

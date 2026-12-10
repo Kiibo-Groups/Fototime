@@ -45,7 +45,11 @@ function LoginFormContent() {
 
       setSuccess(true);
       setTimeout(() => {
-        if (data.user?.role === 'PHOTOGRAPHER') {
+        if (data.user?.role === 'ADMIN') {
+          router.push(
+            redirectUrl.startsWith('/portal-control-ft') ? redirectUrl : '/portal-control-ft'
+          );
+        } else if (data.user?.role === 'PHOTOGRAPHER') {
           router.push(redirectUrl);
         } else {
           router.push('/explorar');

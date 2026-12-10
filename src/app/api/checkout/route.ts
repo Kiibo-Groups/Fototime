@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { getFeeRates, getMercadoPagoConfig } from '@/lib/settings';
 
 function getPlatformFeeRate(plan?: string | null): number {
   if (plan === 'AGENCY') return 0.035;
@@ -123,7 +124,11 @@ export async function POST(req: Request) {
     const isTrialActive =
       primaryEvent.photographer.trialEndsAt &&
       primaryEvent.photographer.trialEndsAt > new Date();
-    const feeRate = isTrialActive ? 0 : getPlatformFeeRate(primaryEvent.photographer.plan);
+    const feeRates = await getFeeRates();
+    const planKey = primaryEvent.photographer.plan || 'STARTER';
+    const feeRate = isTrialActive
+      ? 0
+      : feeRates[planKey as keyof typeof feeRates] ?? getPlatformFeeRate(planKey);
     const platformFee = Math.round(totalAmount * feeRate * 100) / 100;
     const netAmount = Math.round((totalAmount - platformFee) * 100) / 100;
 
@@ -153,8 +158,9 @@ export async function POST(req: Request) {
     const baseUrl = getBaseUrl(req);
     const downloadPageUrl = `${baseUrl}/descargas/${order.downloadToken}`;
 
-    // If Mercado Pago Access Token is configured, create real Preference
-    const mpAccessToken = process.env.MERCADOPAGO_ACCESS_TOKEN?.trim();
+    // If Mercado Pago Access Token is configured (DB or .env), create real Preference
+    const mpConfig = await getMercadoPagoConfig();
+    const mpAccessToken = mpConfig.accessToken;
     if (gateway === 'mercadopago' && mpAccessToken) {
       const mpPayload = {
         items: [

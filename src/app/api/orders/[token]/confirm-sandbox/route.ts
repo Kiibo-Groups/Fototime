@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { getMercadoPagoConfig } from '@/lib/settings';
 
 export async function POST(
   _req: Request,
@@ -7,7 +8,8 @@ export async function POST(
 ) {
   try {
     // Only allowed when MERCADOPAGO_ACCESS_TOKEN is not yet configured
-    if (process.env.MERCADOPAGO_ACCESS_TOKEN?.trim()) {
+    const mpConfig = await getMercadoPagoConfig();
+    if (mpConfig.accessToken) {
       return NextResponse.json(
         { error: 'Modo sandbox local deshabilitado: Mercado Pago está activo.' },
         { status: 403 }
