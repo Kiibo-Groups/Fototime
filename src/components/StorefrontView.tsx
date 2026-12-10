@@ -35,11 +35,11 @@ export default function StorefrontView({ photographer, events }: StorefrontProps
   const { t } = useTranslation();
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-[100dvh] pb-16 sm:pb-24">
       {/* Photographer Banner */}
-      <section className="relative border-b border-white/[0.08] bg-gradient-to-b from-amber-500/10 via-[#0e1017] to-[#090a0f] py-14 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center sm:items-start gap-6">
-          <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/50 bg-zinc-900 shadow-xl">
+      <section className="relative border-b border-white/[0.08] bg-gradient-to-b from-amber-500/10 via-[#0e1017] to-[#090a0f] py-10 sm:py-14 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6">
+          <div className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/50 bg-zinc-900 shadow-xl">
             <Image
               src={
                 photographer.avatarUrl ||
@@ -59,7 +59,7 @@ export default function StorefrontView({ photographer, events }: StorefrontProps
               </span>
             </div>
 
-            <h1 className="mt-2 font-display text-3xl sm:text-4xl font-extrabold text-white">
+            <h1 className="mt-2 font-display text-2xl sm:text-4xl font-extrabold text-white">
               {photographer.name}
             </h1>
 
@@ -101,7 +101,7 @@ export default function StorefrontView({ photographer, events }: StorefrontProps
       </section>
 
       {/* Published Albums Grid */}
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-6xl px-4 py-8 sm:py-12 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between mb-6">
           <h2 className="font-display text-xl font-bold text-white">
             {t.storefront.publishedAlbums} ({events.length})

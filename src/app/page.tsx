@@ -40,28 +40,28 @@ export default function HomePage() {
       <div className="pointer-events-none absolute top-[800px] right-0 -z-10 h-[500px] w-[500px] rounded-full bg-blue-500/10 blur-3xl" />
 
       {/* Hero Section */}
-      <section className="relative px-4 pt-16 pb-20 sm:px-6 sm:pt-24 lg:px-8">
+      <section className="relative px-4 pt-10 pb-14 sm:px-6 sm:pt-24 sm:pb-20 lg:px-8">
         <div className="mx-auto max-w-5xl text-center">
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs font-semibold text-amber-400 backdrop-blur-md">
-            <Sparkles className="h-3.5 w-3.5" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-amber-400 backdrop-blur-md">
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span>{t.home.badge}</span>
           </div>
 
           {/* Headline */}
-          <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight text-white sm:text-6xl sm:leading-[1.15]">
+          <h1 className="mt-5 font-display text-3xl font-extrabold tracking-tight text-white sm:text-6xl leading-[1.15]">
             {t.home.headline} <br />
             <span className="bg-gradient-to-r from-amber-400 via-amber-200 to-amber-500 bg-clip-text text-transparent">
               {t.home.headlineHighlight}
             </span>
           </h1>
 
-          <p className="mx-auto mt-6 max-w-2xl text-base text-gray-300 sm:text-lg leading-relaxed">
+          <p className="mx-auto mt-4 sm:mt-6 max-w-2xl text-sm sm:text-lg text-gray-300 leading-relaxed">
             {t.home.lead}
           </p>
 
-          {/* Quick Search Bar */}
-          <div className="mx-auto mt-10 max-w-2xl">
+          {/* Quick Search Bar (Mobile-friendly stacked/inline) */}
+          <div className="mx-auto mt-7 sm:mt-10 max-w-2xl">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -69,19 +69,21 @@ export default function HomePage() {
                   window.location.href = `/explorar?q=${encodeURIComponent(searchTerm)}`;
                 }
               }}
-              className="relative flex items-center rounded-2xl border border-white/[0.12] bg-[#11131a]/80 p-2 shadow-2xl backdrop-blur-xl transition focus-within:border-amber-500/60 focus-within:ring-2 focus-within:ring-amber-500/20"
+              className="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-0 rounded-2xl border border-white/[0.12] bg-[#11131a]/85 p-2 shadow-2xl backdrop-blur-xl transition focus-within:border-amber-500/60 focus-within:ring-2 focus-within:ring-amber-500/20"
             >
-              <Search className="ml-3 h-5 w-5 text-gray-400" />
-              <input
-                type="text"
-                placeholder={t.home.searchPlaceholder}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-transparent px-3 py-2 text-sm text-white placeholder-gray-400 focus:outline-none"
-              />
+              <div className="flex flex-1 items-center">
+                <Search className="ml-2.5 h-5 w-5 shrink-0 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder={t.home.searchPlaceholder}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full bg-transparent px-3 py-2.5 text-sm text-white placeholder-gray-400 focus:outline-none"
+                />
+              </div>
               <button
                 type="submit"
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-2.5 text-sm font-bold text-black shadow-lg shadow-amber-500/20 hover:brightness-110 active:scale-95 transition"
+                className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-3 sm:py-2.5 text-sm font-bold text-black shadow-lg shadow-amber-500/20 hover:brightness-110 active:scale-95 transition"
               >
                 <span>{t.home.searchBtn}</span>
                 <ArrowRight className="h-4 w-4 stroke-[2.5]" />

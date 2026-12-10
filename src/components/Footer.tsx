@@ -87,9 +87,9 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 border-t border-white/[0.06] pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-400">
+        <div className="mt-10 border-t border-white/[0.06] pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left text-xs text-gray-400 pb-safe">
           <p>© {new Date().getFullYear()} {t.footer.allRightsReserved}</p>
-          <div className="mt-2 sm:mt-0 flex gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
             <span className="hover:text-gray-300">{t.footer.terms}</span>
             <span className="hover:text-gray-300">{t.footer.privacy}</span>
             <span className="flex items-center gap-1 text-gray-400">

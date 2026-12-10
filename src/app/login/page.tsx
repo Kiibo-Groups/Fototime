@@ -63,11 +63,11 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+    <div className="relative flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4 py-8 sm:py-12 pb-safe sm:px-6 lg:px-8">
       {/* Background glow effects */}
       <div className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-96 w-96 -translate-x-1/2 rounded-full bg-amber-500/15 blur-3xl" />
 
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-md space-y-5 sm:space-y-6">
         {/* Brand Header */}
         <div className="text-center">
           <Link href="/" className="inline-block">
@@ -82,7 +82,7 @@ function LoginFormContent() {
         </div>
 
         {/* Card Box */}
-        <div className="rounded-3xl border border-white/[0.08] bg-[#11131a]/90 p-8 shadow-2xl backdrop-blur-xl">
+        <div className="rounded-2xl sm:rounded-3xl border border-white/[0.08] bg-[#11131a]/90 p-5 sm:p-8 shadow-2xl backdrop-blur-xl">
           {error && (
             <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
@@ -183,9 +183,9 @@ function LoginFormContent() {
                 setEmail('marcos@fototime.co');
                 setPassword('Admin15978xy.');
               }}
-              className="w-full rounded-xl border border-amber-500/30 bg-amber-500/10 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/20 transition text-center flex items-center justify-center gap-2"
+              className="w-full rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/20 transition text-center flex items-center justify-center gap-2 leading-snug"
             >
-              <ShieldCheck className="h-4 w-4 text-amber-400" />
+              <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
               <span>Autocompletar con Fotógrafo Real (Marcos Benítez)</span>
             </button>
           </div>

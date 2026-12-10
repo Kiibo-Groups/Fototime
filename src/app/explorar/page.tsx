@@ -74,12 +74,12 @@ function ExploreContent() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
           {CATEGORIES.map((c) => (
             <button
               key={c.value}
               onClick={() => setSelectedCat(c.value)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`shrink-0 rounded-xl px-3.5 py-2 sm:py-1.5 text-xs font-semibold transition ${
                 selectedCat === c.value
                   ? 'bg-amber-500 text-black shadow-md'
                   : 'border border-white/[0.08] bg-white/[0.03] text-gray-300 hover:bg-white/[0.07] hover:text-white'

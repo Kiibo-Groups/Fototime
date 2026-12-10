@@ -107,15 +107,15 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:py-12 pb-safe sm:px-6 lg:px-8">
       <Link
         href="/explorar"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-white transition mb-6"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-white transition mb-5 sm:mb-6"
       >
         <ArrowLeft className="h-4 w-4" /> Volver a la galería
       </Link>
 
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:gap-10 lg:grid-cols-12">
         {/* Left Form */}
         <div className="lg:col-span-7">
           <h1 className="font-display text-2xl font-extrabold text-white sm:text-3xl">
@@ -132,9 +132,9 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+          <form onSubmit={handleSubmit} className="mt-5 sm:mt-6 space-y-5 sm:space-y-6">
             {/* Contact Details */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-6 space-y-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 space-y-4">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <Mail className="h-4 w-4 text-amber-500" /> Datos de Entrega
               </h2>
@@ -187,7 +187,7 @@ export default function CheckoutPage() {
             </div>
 
             {/* Payment Method Selector */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-6 space-y-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 space-y-4">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-amber-500" /> Método de Pago
               </h2>
@@ -274,7 +274,7 @@ export default function CheckoutPage() {
 
         {/* Right Order Summary */}
         <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-6 sticky top-24 space-y-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 lg:sticky lg:top-24 space-y-4">
             <h2 className="text-sm font-bold text-white">Resumen del Pedido (MXN)</h2>
 
             {items.length === 0 ? (
@@ -282,9 +282,9 @@ export default function CheckoutPage() {
             ) : (
               <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
                 {items.map((item) => (
-                  <div key={item.photo.id} className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <div className="relative h-10 w-12 overflow-hidden rounded bg-black">
+                  <div key={item.photo.id} className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className="relative h-10 w-12 shrink-0 overflow-hidden rounded bg-black">
                         <Image
                           src={item.photo.url}
                           alt="Foto"
@@ -292,14 +292,14 @@ export default function CheckoutPage() {
                           className="object-cover"
                         />
                       </div>
-                      <div className="max-w-[160px] truncate">
+                      <div className="min-w-0 flex-1">
                         <p className="text-white font-medium truncate">{item.event.title}</p>
                         <p className="text-[10px] text-gray-400">
                           {item.photo.dorsal ? `Dorsal #${item.photo.dorsal}` : 'Foto evento'}
                         </p>
                       </div>
                     </div>
-                    <span className="font-bold text-amber-400">
+                    <span className="font-bold text-amber-400 shrink-0">
                       {formatCurrency(item.photo.price)}
                     </span>
                   </div>
@@ -319,13 +319,13 @@ export default function CheckoutPage() {
                     placeholder="CÓDIGO"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                    className="flex-1 rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-xs text-white font-mono uppercase"
+                    className="min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-xs text-white font-mono uppercase"
                   />
                   <button
                     type="button"
                     onClick={handleApplyCoupon}
                     disabled={validatingCoupon || !couponInput.trim()}
-                    className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/20 disabled:opacity-50"
+                    className="shrink-0 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/20 disabled:opacity-50"
                   >
                     {validatingCoupon ? '...' : 'Aplicar'}
                   </button>

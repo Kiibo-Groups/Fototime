@@ -712,7 +712,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
       {/* ============================================================== */}
       {section === 'resumen' && (
         <>
-          <div className="rounded-2xl border border-amber-500/30 bg-[#16140c]/80 p-5 shadow-lg backdrop-blur-md">
+          <div className="rounded-2xl border border-amber-500/30 bg-[#16140c]/80 p-4 sm:p-5 shadow-lg backdrop-blur-md">
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
               <Lock className="h-4 w-4 text-amber-400" />
               <span>
@@ -772,7 +772,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
             <Link
               href={publicStoreHref}
               target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-xs font-bold text-gray-200 hover:bg-white/[0.08] hover:text-white transition w-fit"
+              className="inline-flex w-full sm:w-fit items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2.5 sm:py-2 text-xs font-bold text-gray-200 hover:bg-white/[0.08] hover:text-white transition"
             >
               <span>{t.dashboardNav.viewPublicProfile}</span>
               <ExternalLink className="h-3.5 w-3.5" />
@@ -867,13 +867,13 @@ export default function DashboardSection({ section }: { section: DashboardSectio
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-3.5 sm:p-4">
               <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
                 {t.dashboardNav.netRevenue}
               </span>
-              <p className="mt-2 font-display text-2xl font-black text-white">
+              <p className="mt-2 font-display text-lg sm:text-2xl font-black text-white break-words">
                 ${(summary?.stats.netRevenue ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}{' '}
-                <span className="text-xs font-normal text-gray-400">MXN</span>
+                <span className="text-[11px] sm:text-xs font-normal text-gray-400">MXN</span>
               </p>
             </div>
           </div>
@@ -892,7 +892,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                 </p>
               </div>
 
-              <div className="mt-5 flex items-center gap-2">
+              <div className="mt-5 flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setIsCreateEventOpen(true)}
                   className="flex items-center gap-2 rounded-xl bg-white/[0.08] px-4 py-2 text-xs font-bold text-white hover:bg-white/[0.15] transition"
@@ -964,14 +964,14 @@ export default function DashboardSection({ section }: { section: DashboardSectio
 
             <button
               onClick={() => setIsCreateEventOpen(true)}
-              className="flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-black hover:bg-amber-300 transition w-fit"
+              className="flex w-full sm:w-fit items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-black hover:bg-amber-300 transition"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" />
               <span>Nuevo Álbum</span>
             </button>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-6 shadow-xl space-y-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 shadow-xl space-y-4">
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <Upload className="h-4 w-4 text-amber-400" /> Subida Masiva a DigitalOcean Spaces
@@ -1029,7 +1029,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                     e.preventDefault();
                     if (!isUploadingPhotos) handleUploadFiles(e.dataTransfer.files);
                   }}
-                  className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-white/[0.15] bg-white/[0.02] p-8 text-center cursor-pointer hover:border-amber-400/50 hover:bg-amber-400/[0.03] transition"
+                  className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-white/[0.15] bg-white/[0.02] p-5 sm:p-8 text-center cursor-pointer hover:border-amber-400/50 hover:bg-amber-400/[0.03] transition"
                 >
                   {isUploadingPhotos ? (
                     <div className="w-full max-w-sm space-y-3">
@@ -1136,7 +1136,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                       </p>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
                       <Link
                         href={`/evento/${ev.slug}`}
                         target="_blank"
@@ -1209,7 +1209,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                   Este álbum aún no tiene fotos subidas. Usa la zona de subida superior para agregar las primeras.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 sm:gap-4">
                   {eventPhotos.map((photo) => (
                     <div
                       key={photo.id}
@@ -1296,28 +1296,78 @@ export default function DashboardSection({ section }: { section: DashboardSectio
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5">
+          <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-5">
               <span className="text-xs text-gray-400 font-medium">Ingresos Brutos</span>
-              <p className="mt-2 font-display text-2xl font-black text-white">
+              <p className="mt-1.5 sm:mt-2 font-display text-xl sm:text-2xl font-black text-white">
                 ${(summary?.stats.grossRevenue ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN
               </p>
             </div>
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-5">
               <span className="text-xs text-gray-400 font-medium">Comisión Plataforma</span>
-              <p className="mt-2 font-display text-2xl font-black text-gray-400">
+              <p className="mt-1.5 sm:mt-2 font-display text-xl sm:text-2xl font-black text-gray-400">
                 -${(summary?.stats.platformFeeTotal ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN
               </p>
             </div>
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 sm:p-5">
               <span className="text-xs text-emerald-300 font-medium">Neto Liquidado</span>
-              <p className="mt-2 font-display text-2xl font-black text-emerald-400">
+              <p className="mt-1.5 sm:mt-2 font-display text-xl sm:text-2xl font-black text-emerald-400">
                 ${(summary?.stats.netRevenue ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN
               </p>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
+          {/* Mobile Sales Card List */}
+          <div className="md:hidden space-y-3">
+            {!summary?.recentOrders.length ? (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-8 text-center text-xs text-gray-400">
+                Aún no tienes órdenes registradas en tu cuenta.
+              </div>
+            ) : (
+              summary.recentOrders.map((order) => (
+                <div
+                  key={order.id}
+                  className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 space-y-2.5 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-white truncate">{order.eventTitle}</p>
+                      <p className="text-[11px] text-gray-400 break-all">{order.customerEmail}</p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        order.status === 'PAID'
+                          ? 'bg-emerald-500/20 text-emerald-400'
+                          : order.status === 'PENDING'
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : 'bg-red-500/20 text-red-400'
+                      }`}
+                    >
+                      {order.status}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-white/[0.06] pt-2.5">
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span className="font-bold text-amber-400">
+                        {order.dorsals.length > 0
+                          ? order.dorsals.map((d) => `#${d}`).join(', ')
+                          : `${order.itemsCount} foto(s)`}
+                      </span>
+                      <span className="text-gray-500">•</span>
+                      <span className="uppercase text-gray-400">{order.gateway}</span>
+                    </div>
+                    <span className="text-sm font-black text-white">
+                      ${order.totalAmount.toLocaleString('es-MX')} MXN
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Sales Table */}
+          <div className="hidden md:block overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
                 <tr>
@@ -1439,7 +1489,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
               {coupons.map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#11131a] p-4"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#11131a] p-4"
                 >
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400">
@@ -1611,7 +1661,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
               <button
                 onClick={handleSaveBrand}
                 disabled={savingBrand}
-                className="rounded-xl bg-amber-400 px-5 py-2 text-xs font-bold text-black hover:bg-amber-300 transition disabled:opacity-50"
+                className="w-full sm:w-auto rounded-xl bg-amber-400 px-5 py-2.5 sm:py-2 text-xs font-bold text-black hover:bg-amber-300 transition disabled:opacity-50"
               >
                 {savingBrand ? 'Guardando...' : 'Guardar Cambios'}
               </button>
@@ -1658,7 +1708,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
           </div>
 
           {/* Avatar Upload Card */}
-          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/40 bg-zinc-900">
                 {user.avatarUrl ? (
@@ -1697,7 +1747,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                 type="button"
                 disabled={uploadingAvatar}
                 onClick={() => avatarInputRef.current?.click()}
-                className="inline-flex items-center gap-2 rounded-xl bg-white/[0.08] border border-white/[0.12] px-4 py-2.5 text-xs font-bold text-white hover:bg-amber-400 hover:text-black hover:border-amber-400 transition disabled:opacity-50"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-white/[0.08] border border-white/[0.12] px-4 py-2.5 text-xs font-bold text-white hover:bg-amber-400 hover:text-black hover:border-amber-400 transition disabled:opacity-50"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>{uploadingAvatar ? 'Subiendo foto...' : 'Cambiar foto de perfil'}</span>
@@ -1707,9 +1757,9 @@ export default function DashboardSection({ section }: { section: DashboardSectio
 
           <form
             onSubmit={handleSaveProfile}
-            className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-6 space-y-5"
+            className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 space-y-5"
           >
-            <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 flex items-center justify-between gap-4">
+            <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold text-white">Mercado Pago México</p>
                 <p className="text-[11px] text-gray-400">
@@ -1719,7 +1769,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
               <button
                 type="button"
                 onClick={() => setIsPaymentConfigOpen(true)}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                className={`w-full sm:w-auto rounded-full px-3.5 py-2 sm:py-1 text-[11px] font-bold transition ${
                   mpConfigured
                     ? 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'
                     : 'bg-amber-400 text-black hover:bg-amber-300'
@@ -1744,7 +1794,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
               <div>
                 <label className="block text-gray-300 font-medium mb-1">Usuario de Vitrina (URL)</label>
                 <div className="flex">
-                  <span className="inline-flex items-center rounded-l-xl border border-r-0 border-white/[0.1] bg-white/[0.04] px-3 text-[11px] text-gray-400">
+                  <span className="inline-flex shrink-0 items-center rounded-l-xl border border-r-0 border-white/[0.1] bg-white/[0.04] px-2.5 sm:px-3 text-[11px] text-gray-400">
                     fototime.mx/p/
                   </span>
                   <input
@@ -1752,7 +1802,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                     required
                     value={editUsername}
                     onChange={(e) => setEditUsername(e.target.value)}
-                    className="w-full rounded-r-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono text-amber-400"
+                    className="min-w-0 w-full rounded-r-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono text-amber-400"
                   />
                 </div>
               </div>
@@ -1816,7 +1866,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
             <button
               type="submit"
               disabled={savingProfile}
-              className="rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-bold text-black hover:bg-amber-300 transition disabled:opacity-50"
+              className="w-full sm:w-auto rounded-xl bg-amber-400 px-5 py-3 sm:py-2.5 text-xs font-bold text-black hover:bg-amber-300 transition disabled:opacity-50"
             >
               {savingProfile ? 'Guardando...' : 'Guardar Perfil'}
             </button>
@@ -1842,7 +1892,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
 
             <Link
               href="/dashboard/planes"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-black hover:bg-amber-300 transition w-fit"
+              className="inline-flex w-full sm:w-fit items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 sm:py-2 text-xs font-bold text-black hover:bg-amber-300 transition"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>{t.dashboardNav.expandCapacity}</span>
@@ -1850,7 +1900,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
           </div>
 
           {/* Main Usage Progress Card */}
-          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-6 space-y-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400">
@@ -1911,63 +1961,109 @@ export default function DashboardSection({ section }: { section: DashboardSectio
           </div>
 
           {/* Per-album Storage Breakdown */}
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
-            <div className="border-b border-white/[0.08] p-4 flex items-center justify-between">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] overflow-hidden">
+            <div className="border-b border-white/[0.08] p-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <Shield className="h-4 w-4 text-emerald-400" /> Desglose por Álbum en DigitalOcean Spaces
+                <Shield className="h-4 w-4 shrink-0 text-emerald-400" /> Desglose por Álbum en DigitalOcean Spaces
               </h2>
               <span className="text-xs text-gray-400">{storage?.totalPhotos ?? 0} foto(s) totales</span>
             </div>
 
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
-                <tr>
-                  <th className="p-3.5 font-semibold">Álbum</th>
-                  <th className="p-3.5 font-semibold">Fotos</th>
-                  <th className="p-3.5 font-semibold">Originales (AES256)</th>
-                  <th className="p-3.5 font-semibold">Previews WebP</th>
-                  <th className="p-3.5 font-semibold">Total Usado</th>
-                  <th className="p-3.5 font-semibold">Acción</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06] text-gray-300">
-                {!storage?.albums.length ? (
+            {/* Mobile Album Storage Cards */}
+            <div className="md:hidden divide-y divide-white/[0.06]">
+              {!storage?.albums.length ? (
+                <div className="p-8 text-center text-xs text-gray-400">
+                  Todavía no tienes álbumes con archivos en almacenamiento.
+                </div>
+              ) : (
+                storage.albums.map((alb) => (
+                  <div key={alb.id} className="p-4 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-white truncate">{alb.title}</p>
+                        <p className="text-[11px] text-gray-400">{alb.photosCount} foto(s)</p>
+                      </div>
+                      <span className="shrink-0 text-sm font-black text-amber-400">
+                        {formatBytes(alb.totalBytes)}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
+                        <span className="text-gray-400 block">Originales HD</span>
+                        <span className="font-bold text-gray-200">{formatBytes(alb.originalsBytes)}</span>
+                      </div>
+                      <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
+                        <span className="text-gray-400 block">Previews WebP</span>
+                        <span className="font-bold text-gray-200">{formatBytes(alb.previewsBytes)}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <Link
+                        href="/dashboard/eventos"
+                        className="text-amber-400 hover:underline font-bold"
+                      >
+                        Gestionar →
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Album Storage Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-gray-400">
-                      Todavía no tienes álbumes con archivos en almacenamiento.
-                    </td>
+                    <th className="p-3.5 font-semibold">Álbum</th>
+                    <th className="p-3.5 font-semibold">Fotos</th>
+                    <th className="p-3.5 font-semibold">Originales (AES256)</th>
+                    <th className="p-3.5 font-semibold">Previews WebP</th>
+                    <th className="p-3.5 font-semibold">Total Usado</th>
+                    <th className="p-3.5 font-semibold">Acción</th>
                   </tr>
-                ) : (
-                  storage.albums.map((alb) => (
-                    <tr key={alb.id} className="hover:bg-white/[0.02]">
-                      <td className="p-3.5 font-medium text-white">{alb.title}</td>
-                      <td className="p-3.5">{alb.photosCount}</td>
-                      <td className="p-3.5">{formatBytes(alb.originalsBytes)}</td>
-                      <td className="p-3.5">{formatBytes(alb.previewsBytes)}</td>
-                      <td className="p-3.5 font-bold text-amber-400">{formatBytes(alb.totalBytes)}</td>
-                      <td className="p-3.5">
-                        <Link
-                          href="/dashboard/eventos"
-                          className="text-amber-400 hover:underline font-semibold"
-                        >
-                          Gestionar →
-                        </Link>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-gray-300">
+                  {!storage?.albums.length ? (
+                    <tr>
+                      <td colSpan={6} className="p-8 text-center text-gray-400">
+                        Todavía no tienes álbumes con archivos en almacenamiento.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    storage.albums.map((alb) => (
+                      <tr key={alb.id} className="hover:bg-white/[0.02]">
+                        <td className="p-3.5 font-medium text-white">{alb.title}</td>
+                        <td className="p-3.5">{alb.photosCount}</td>
+                        <td className="p-3.5">{formatBytes(alb.originalsBytes)}</td>
+                        <td className="p-3.5">{formatBytes(alb.previewsBytes)}</td>
+                        <td className="p-3.5 font-bold text-amber-400">{formatBytes(alb.totalBytes)}</td>
+                        <td className="p-3.5">
+                          <Link
+                            href="/dashboard/eventos"
+                            className="text-amber-400 hover:underline font-semibold"
+                          >
+                            Gestionar →
+                          </Link>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
 
       {/* MODAL: Crear Nuevo Álbum */}
       {isCreateEventOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
           <form
             onSubmit={handleCreateEvent}
-            className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#11131a] p-6 shadow-2xl"
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#11131a] p-5 sm:p-6 shadow-2xl"
           >
             <h3 className="text-base font-bold text-white flex items-center gap-2">
               <Calendar className="h-4 w-4 text-amber-400" /> Crear Nuevo Álbum en México
@@ -1986,7 +2082,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-gray-300 font-semibold mb-1">Categoría *</label>
                   <select
@@ -2028,7 +2124,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-gray-300 font-semibold mb-1">Precio / Foto (MXN) *</label>
                   <input
@@ -2086,10 +2182,10 @@ export default function DashboardSection({ section }: { section: DashboardSectio
 
       {/* MODAL: Configurar Cobros */}
       {isPaymentConfigOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
           <form
             onSubmit={handleSavePaymentConfig}
-            className="w-full max-w-lg rounded-2xl border border-white/[0.1] bg-[#11131a] p-6 shadow-2xl"
+            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#11131a] p-5 sm:p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
               <div className="flex items-center gap-2">

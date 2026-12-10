@@ -383,24 +383,24 @@ export default function AdminSection({ section }: { section: AdminSectionType })
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5">
+          <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-5">
               <span className="text-xs text-gray-400 font-medium">Volumen Bruto (GMV)</span>
-              <p className="mt-2 font-display text-3xl font-black text-white">
+              <p className="mt-1.5 sm:mt-2 font-display text-2xl sm:text-3xl font-black text-white">
                 {loading ? '—' : `$${(kpis?.gmvTotal ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`}{' '}
                 <span className="text-xs font-normal text-gray-400">MXN</span>
               </p>
             </div>
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 sm:p-5">
               <span className="text-xs text-emerald-300 font-medium">Ganancia Neta Plataforma (Fees)</span>
-              <p className="mt-2 font-display text-3xl font-black text-emerald-400">
+              <p className="mt-1.5 sm:mt-2 font-display text-2xl sm:text-3xl font-black text-emerald-400">
                 {loading ? '—' : `$${(kpis?.platformFeeTotal ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`}{' '}
                 <span className="text-xs font-normal text-emerald-300/80">MXN</span>
               </p>
             </div>
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-5">
               <span className="text-xs text-gray-400 font-medium">Neto a Fotógrafos</span>
-              <p className="mt-2 font-display text-3xl font-black text-amber-400">
+              <p className="mt-1.5 sm:mt-2 font-display text-2xl sm:text-3xl font-black text-amber-400">
                 {loading ? '—' : `$${(kpis?.netPayoutsTotal ?? 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}`}{' '}
                 <span className="text-xs font-normal text-gray-400">MXN</span>
               </p>
@@ -447,7 +447,7 @@ export default function AdminSection({ section }: { section: AdminSectionType })
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <Link
               href="/portal-control-ft/usuarios"
               className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 hover:border-amber-400/40 transition"
@@ -500,8 +500,8 @@ export default function AdminSection({ section }: { section: AdminSectionType })
 
           {tempPasswordBanner && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-xs">
-              <div>
-                <p className="font-bold text-amber-300">
+              <div className="min-w-0">
+                <p className="font-bold text-amber-300 break-all">
                   Contraseña temporal generada para {tempPasswordBanner.email}:
                 </p>
                 <p className="mt-1 font-mono text-sm font-black text-white select-all">
@@ -513,7 +513,7 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                   navigator.clipboard?.writeText(tempPasswordBanner.password);
                   showToast('success', 'Contraseña copiada al portapapeles.');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 font-bold text-black hover:bg-amber-300"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 font-bold text-black hover:bg-amber-300 shrink-0"
               >
                 <Copy className="h-3.5 w-3.5" /> Copiar
               </button>
@@ -542,7 +542,103 @@ export default function AdminSection({ section }: { section: AdminSectionType })
             </select>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
+          {/* Mobile Users Cards */}
+          <div className="md:hidden space-y-3">
+            {loading ? (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-8 text-center text-xs text-gray-400">
+                Cargando usuarios...
+              </div>
+            ) : filteredUsers.length === 0 ? (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-8 text-center text-xs text-gray-400">
+                No se encontraron usuarios con esos filtros.
+              </div>
+            ) : (
+              filteredUsers.map((u) => (
+                <div
+                  key={u.id}
+                  className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 space-y-3 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-white truncate">{u.name}</p>
+                      <p className="text-[11px] text-gray-400 break-all">{u.email}</p>
+                      {u.username && (
+                        <p className="text-[10px] font-mono text-amber-400">@{u.username}</p>
+                      )}
+                    </div>
+                    {u.isBanned ? (
+                      <span className="shrink-0 rounded-full bg-red-500/20 px-2.5 py-0.5 text-[10px] font-bold text-red-400">
+                        Baneado
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                        Activo
+                      </span>
+                    )}
+                  </div>
+
+                  {u.isBanned && u.bannedReason && (
+                    <p className="rounded-lg bg-red-500/10 border border-red-500/20 px-2.5 py-1.5 text-[11px] text-red-300">
+                      Motivo: {u.bannedReason}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="rounded bg-white/[0.06] px-2 py-0.5 font-bold text-white">
+                      {u.role}
+                    </span>
+                    <span className="rounded bg-amber-400/15 px-2 py-0.5 font-bold text-amber-300">
+                      {u.plan}
+                    </span>
+                    <span className="rounded bg-white/[0.04] px-2 py-0.5 text-gray-300">
+                      {u.eventsCount} álbum(es)
+                    </span>
+                    {u.customStorageGb && (
+                      <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-400">
+                        Cuota: {u.customStorageGb} GB
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
+                    <button
+                      onClick={() => openEditUser(u)}
+                      className="flex items-center justify-center gap-1 rounded-xl bg-white/[0.06] py-2 text-[11px] font-semibold text-gray-200 active:scale-95 transition"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" /> Editar
+                    </button>
+                    <button
+                      onClick={() => handleResetUserPassword(u)}
+                      className="flex items-center justify-center gap-1 rounded-xl bg-amber-400/15 py-2 text-[11px] font-semibold text-amber-300 active:scale-95 transition"
+                    >
+                      <Key className="h-3.5 w-3.5" /> Clave
+                    </button>
+                    <button
+                      onClick={() => handleToggleBan(u)}
+                      className={`flex items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-semibold active:scale-95 transition ${
+                        u.isBanned
+                          ? 'bg-emerald-500/15 text-emerald-300'
+                          : 'bg-red-500/15 text-red-300'
+                      }`}
+                    >
+                      {u.isBanned ? (
+                        <>
+                          <ShieldCheck className="h-3.5 w-3.5" /> Activar
+                        </>
+                      ) : (
+                        <>
+                          <Ban className="h-3.5 w-3.5" /> Banear
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Users Table */}
+          <div className="hidden md:block overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
                 <tr>
@@ -686,7 +782,58 @@ export default function AdminSection({ section }: { section: AdminSectionType })
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
+          {/* Mobile Storage Per Photographer Cards */}
+          <div className="md:hidden space-y-3">
+            {loading ? (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-8 text-center text-xs text-gray-400">
+                Escaneando bucket...
+              </div>
+            ) : (
+              (storage?.users || []).map((u) => (
+                <div
+                  key={u.id}
+                  className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 space-y-3 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-white truncate">{u.name}</p>
+                      <p className="text-[11px] text-gray-400 break-all">{u.email}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-black text-amber-300">
+                      {u.usagePercent}%
+                    </span>
+                  </div>
+
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500"
+                      style={{ width: `${Math.min(100, Math.max(u.totalBytes > 0 ? 3 : 0, u.usagePercent))}%` }}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-[11px]">
+                    <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
+                      <span className="text-gray-400 block">Plan</span>
+                      <span className="font-bold text-amber-400">
+                        {u.plan} ({u.limitGb}G)
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
+                      <span className="text-gray-400 block">Fotos</span>
+                      <span className="font-bold text-white">{u.photosCount}</span>
+                    </div>
+                    <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
+                      <span className="text-gray-400 block">Usado</span>
+                      <span className="font-bold text-white">{formatBytes(u.totalBytes)}</span>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Storage Table */}
+          <div className="hidden md:block overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
                 <tr>
@@ -882,7 +1029,7 @@ export default function AdminSection({ section }: { section: AdminSectionType })
           <button
             type="submit"
             disabled={savingConfig}
-            className="rounded-xl bg-amber-400 px-6 py-3 text-xs font-bold text-black hover:bg-amber-300 transition disabled:opacity-50"
+            className="w-full sm:w-auto rounded-xl bg-amber-400 px-6 py-3 text-xs font-bold text-black hover:bg-amber-300 transition disabled:opacity-50"
           >
             {savingConfig ? 'Cifrando y guardando...' : 'Guardar Configuración Global'}
           </button>
@@ -904,123 +1051,219 @@ export default function AdminSection({ section }: { section: AdminSectionType })
           </div>
 
           {/* Global Orders */}
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] overflow-hidden">
             <div className="border-b border-white/[0.08] p-4 font-bold text-sm text-white">
               Últimas Órdenes ({orders.length})
             </div>
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
-                <tr>
-                  <th className="p-3.5 font-semibold">Comprador</th>
-                  <th className="p-3.5 font-semibold">Evento / Fotógrafo</th>
-                  <th className="p-3.5 font-semibold">Total / Fee</th>
-                  <th className="p-3.5 font-semibold">Estado</th>
-                  <th className="p-3.5 font-semibold">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06] text-gray-300">
-                {orders.length === 0 ? (
+
+            {/* Mobile Orders Cards */}
+            <div className="md:hidden divide-y divide-white/[0.06]">
+              {orders.length === 0 ? (
+                <div className="p-8 text-center text-xs text-gray-400">Sin órdenes aún.</div>
+              ) : (
+                orders.map((o) => (
+                  <div key={o.id} className="p-4 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-white truncate">{o.customerName}</p>
+                        <p className="text-[11px] text-gray-400 break-all">{o.customerEmail}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-black text-amber-400">${o.totalAmount} MXN</p>
+                        <p className="text-[10px] text-emerald-400">Fee: ${o.platformFee}</p>
+                      </div>
+                    </div>
+
+                    <div className="text-[11px] text-gray-300">
+                      <p className="font-semibold text-white truncate">{o.eventTitle}</p>
+                      <p className="text-gray-400">
+                        {o.photographerName} · {o.itemsCount} foto(s)
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <select
+                        value={o.status}
+                        onChange={(e) => handleOrderStatusChange(o.id, e.target.value)}
+                        className="rounded-lg border border-white/[0.1] bg-black/50 px-2.5 py-1.5 text-xs text-white"
+                      >
+                        <option value="PENDING">PENDING</option>
+                        <option value="PAID">PAID</option>
+                        <option value="FAILED">FAILED</option>
+                        <option value="REFUNDED">REFUNDED</option>
+                      </select>
+
+                      <Link
+                        href={`/descargas/${o.downloadToken}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300"
+                      >
+                        <span>Descargas</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Orders Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-gray-400">Sin órdenes aún.</td>
+                    <th className="p-3.5 font-semibold">Comprador</th>
+                    <th className="p-3.5 font-semibold">Evento / Fotógrafo</th>
+                    <th className="p-3.5 font-semibold">Total / Fee</th>
+                    <th className="p-3.5 font-semibold">Estado</th>
+                    <th className="p-3.5 font-semibold">Acciones</th>
                   </tr>
-                ) : (
-                  orders.map((o) => (
-                    <tr key={o.id} className="hover:bg-white/[0.02]">
-                      <td className="p-3.5">
-                        <p className="font-bold text-white">{o.customerName}</p>
-                        <p className="text-[11px] text-gray-400">{o.customerEmail}</p>
-                      </td>
-                      <td className="p-3.5">
-                        <p className="text-white">{o.eventTitle}</p>
-                        <p className="text-[11px] text-gray-400">{o.photographerName} · {o.itemsCount} foto(s)</p>
-                      </td>
-                      <td className="p-3.5">
-                        <p className="font-bold text-amber-400">${o.totalAmount} MXN</p>
-                        <p className="text-[10px] text-emerald-400">Fee: ${o.platformFee} MXN</p>
-                      </td>
-                      <td className="p-3.5">
-                        <select
-                          value={o.status}
-                          onChange={(e) => handleOrderStatusChange(o.id, e.target.value)}
-                          className="rounded-lg border border-white/[0.1] bg-black/50 px-2 py-1 text-[11px] text-white"
-                        >
-                          <option value="PENDING">PENDING</option>
-                          <option value="PAID">PAID</option>
-                          <option value="FAILED">FAILED</option>
-                          <option value="REFUNDED">REFUNDED</option>
-                        </select>
-                      </td>
-                      <td className="p-3.5">
-                        <Link
-                          href={`/descargas/${o.downloadToken}`}
-                          target="_blank"
-                          className="inline-flex items-center gap-1 text-amber-400 hover:underline"
-                        >
-                          <span>Descargas</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </Link>
-                      </td>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-gray-300">
+                  {orders.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="p-8 text-center text-gray-400">Sin órdenes aún.</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    orders.map((o) => (
+                      <tr key={o.id} className="hover:bg-white/[0.02]">
+                        <td className="p-3.5">
+                          <p className="font-bold text-white">{o.customerName}</p>
+                          <p className="text-[11px] text-gray-400">{o.customerEmail}</p>
+                        </td>
+                        <td className="p-3.5">
+                          <p className="text-white">{o.eventTitle}</p>
+                          <p className="text-[11px] text-gray-400">{o.photographerName} · {o.itemsCount} foto(s)</p>
+                        </td>
+                        <td className="p-3.5">
+                          <p className="font-bold text-amber-400">${o.totalAmount} MXN</p>
+                          <p className="text-[10px] text-emerald-400">Fee: ${o.platformFee} MXN</p>
+                        </td>
+                        <td className="p-3.5">
+                          <select
+                            value={o.status}
+                            onChange={(e) => handleOrderStatusChange(o.id, e.target.value)}
+                            className="rounded-lg border border-white/[0.1] bg-black/50 px-2 py-1 text-[11px] text-white"
+                          >
+                            <option value="PENDING">PENDING</option>
+                            <option value="PAID">PAID</option>
+                            <option value="FAILED">FAILED</option>
+                            <option value="REFUNDED">REFUNDED</option>
+                          </select>
+                        </td>
+                        <td className="p-3.5">
+                          <Link
+                            href={`/descargas/${o.downloadToken}`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1 text-amber-400 hover:underline"
+                          >
+                            <span>Descargas</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {/* Events Moderation */}
-          <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#11131a]">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] overflow-hidden">
             <div className="border-b border-white/[0.08] p-4 font-bold text-sm text-white flex items-center gap-2">
               <Camera className="h-4 w-4 text-amber-400" /> Moderación de Álbumes ({events.length})
             </div>
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
-                <tr>
-                  <th className="p-3.5 font-semibold">Álbum</th>
-                  <th className="p-3.5 font-semibold">Fotógrafo</th>
-                  <th className="p-3.5 font-semibold">Fotos / Precio</th>
-                  <th className="p-3.5 font-semibold">Visibilidad</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06] text-gray-300">
-                {events.map((ev) => (
-                  <tr key={ev.id} className="hover:bg-white/[0.02]">
-                    <td className="p-3.5">
-                      <Link href={`/evento/${ev.slug}`} target="_blank" className="font-bold text-white hover:text-amber-400">
+
+            {/* Mobile Events Moderation Cards */}
+            <div className="md:hidden divide-y divide-white/[0.06]">
+              {events.map((ev) => (
+                <div key={ev.id} className="p-4 space-y-2.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/evento/${ev.slug}`}
+                        target="_blank"
+                        className="font-bold text-white hover:text-amber-400 block truncate"
+                      >
                         {ev.title}
                       </Link>
-                      <p className="text-[11px] text-gray-400">{ev.location}</p>
-                    </td>
-                    <td className="p-3.5">{ev.photographerName}</td>
-                    <td className="p-3.5">{ev.photosCount} fotos · ${ev.pricePerPhoto} MXN</td>
-                    <td className="p-3.5">
-                      <button
-                        onClick={() => handleToggleEventModeration(ev)}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-bold ${
-                          ev.isPublished
-                            ? 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'
-                            : 'bg-zinc-800 text-gray-400 hover:text-white'
-                        }`}
-                      >
-                        {ev.isPublished ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                        <span>{ev.isPublished ? 'Publicado' : 'Oculto'}</span>
-                      </button>
-                    </td>
+                      <p className="text-[11px] text-gray-400 truncate">{ev.location}</p>
+                    </div>
+                    <button
+                      onClick={() => handleToggleEventModeration(ev)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold ${
+                        ev.isPublished
+                          ? 'bg-emerald-500/20 text-emerald-400'
+                          : 'bg-zinc-800 text-gray-400'
+                      }`}
+                    >
+                      {ev.isPublished ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                      <span>{ev.isPublished ? 'Publicado' : 'Oculto'}</span>
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-gray-400">
+                    <span>{ev.photographerName}</span>
+                    <span className="font-semibold text-amber-300">
+                      {ev.photosCount} fotos · ${ev.pricePerPhoto} MXN
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Events Moderation Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/[0.08] bg-white/[0.02] text-gray-400">
+                  <tr>
+                    <th className="p-3.5 font-semibold">Álbum</th>
+                    <th className="p-3.5 font-semibold">Fotógrafo</th>
+                    <th className="p-3.5 font-semibold">Fotos / Precio</th>
+                    <th className="p-3.5 font-semibold">Visibilidad</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-gray-300">
+                  {events.map((ev) => (
+                    <tr key={ev.id} className="hover:bg-white/[0.02]">
+                      <td className="p-3.5">
+                        <Link href={`/evento/${ev.slug}`} target="_blank" className="font-bold text-white hover:text-amber-400">
+                          {ev.title}
+                        </Link>
+                        <p className="text-[11px] text-gray-400">{ev.location}</p>
+                      </td>
+                      <td className="p-3.5">{ev.photographerName}</td>
+                      <td className="p-3.5">{ev.photosCount} fotos · ${ev.pricePerPhoto} MXN</td>
+                      <td className="p-3.5">
+                        <button
+                          onClick={() => handleToggleEventModeration(ev)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-bold ${
+                            ev.isPublished
+                              ? 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'
+                              : 'bg-zinc-800 text-gray-400 hover:text-white'
+                          }`}
+                        >
+                          {ev.isPublished ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                          <span>{ev.isPublished ? 'Publicado' : 'Oculto'}</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
 
       {/* MODAL: Editar Usuario */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
           <form
             onSubmit={handleSaveUserEdit}
-            className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#11131a] p-6 shadow-2xl space-y-4 text-xs"
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/[0.1] bg-[#11131a] p-5 sm:p-6 shadow-2xl space-y-4 text-xs"
           >
-            <h3 className="text-base font-bold text-white">Editar Usuario: {editingUser.email}</h3>
+            <h3 className="text-base font-bold text-white break-all">Editar Usuario: {editingUser.email}</h3>
 
             <div>
               <label className="block text-gray-300 font-semibold mb-1">Nombre</label>
@@ -1033,7 +1276,7 @@ export default function AdminSection({ section }: { section: AdminSectionType })
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-gray-300 font-semibold mb-1">Rol</label>
                 <select

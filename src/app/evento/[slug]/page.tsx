@@ -160,12 +160,12 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end gap-3">
+            <div className="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-3 w-full md:w-auto">
               <Link
                 href={`/p/${event.photographer.username}`}
                 className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 backdrop-blur-md hover:border-amber-400/40 transition"
               >
-                <div className="relative h-10 w-10 overflow-hidden rounded-full">
+                <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full">
                   <Image
                     src={event.photographer.avatar}
                     alt={event.photographer.name}
@@ -173,16 +173,16 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
                     className="object-cover"
                   />
                 </div>
-                <div className="text-left">
+                <div className="text-left min-w-0">
                   <p className="text-xs text-gray-400">{t.gallery.officialPhotographer}</p>
-                  <p className="text-sm font-bold text-white">{event.photographer.name}</p>
+                  <p className="text-sm font-bold text-white truncate">{event.photographer.name}</p>
                 </div>
               </Link>
 
               {filteredPhotos.length > 0 && (
                 <button
                   onClick={handleBuyAll}
-                  className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-2.5 text-xs font-bold text-black shadow-lg shadow-amber-500/20 hover:brightness-110 active:scale-95 transition"
+                  className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-3 sm:py-2.5 text-xs font-bold text-black shadow-lg shadow-amber-500/20 hover:brightness-110 active:scale-95 transition"
                 >
                   <ShoppingBag className="h-4 w-4 stroke-[2.2]" />
                   <span>{t.gallery.buyFullAlbum} ({formatCurrency(event.fullAlbumPrice)})</span>
@@ -193,39 +193,39 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
         </div>
       </div>
 
-      {/* Triple Search Toolbar */}
-      <div className="sticky top-16 z-30 border-b border-white/[0.08] bg-[#0c0e14]/90 backdrop-blur-xl">
-        <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative flex items-center">
+      {/* Triple Search Toolbar (Mobile-first grid) */}
+      <div className="sticky top-16 z-30 border-b border-white/[0.08] bg-[#0c0e14]/95 backdrop-blur-xl">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-3 sm:py-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+              <div className="relative col-span-2 sm:col-span-1 flex items-center">
                 <Search className="absolute left-3.5 h-4 w-4 text-amber-400" />
                 <input
                   type="text"
                   placeholder={t.gallery.dorsalPlaceholder}
                   value={dorsalSearch}
                   onChange={(e) => setDorsalSearch(e.target.value)}
-                  className="h-10 rounded-xl border border-white/[0.12] bg-zinc-900/90 pl-10 pr-4 text-xs font-medium text-white placeholder-gray-400 focus:border-amber-500/60 focus:outline-none w-56 sm:w-64"
+                  className="h-11 sm:h-10 rounded-xl border border-white/[0.12] bg-zinc-900/90 pl-10 pr-4 text-xs font-medium text-white placeholder-gray-400 focus:border-amber-500/60 focus:outline-none w-full sm:w-64"
                 />
               </div>
 
               <button
                 onClick={() => setIsFaceModalOpen(true)}
-                className="flex h-10 items-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-xs font-bold text-white hover:border-amber-500/40 hover:bg-white/[0.08] transition shadow-sm"
+                className="flex h-11 sm:h-10 items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 sm:px-4 text-xs font-bold text-white hover:border-amber-500/40 hover:bg-white/[0.08] transition shadow-sm"
               >
-                <ScanFace className="h-4 w-4 text-amber-400" />
-                <span>{t.gallery.faceSearchBtn}</span>
-                <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-300">
+                <ScanFace className="h-4 w-4 shrink-0 text-amber-400" />
+                <span className="truncate">{t.gallery.faceSearchBtn}</span>
+                <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-300 shrink-0">
                   BETA
                 </span>
               </button>
 
-              <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 h-10">
+              <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-2.5 sm:px-3 h-11 sm:h-10 min-w-0">
                 <Clock className="h-4 w-4 text-amber-400 shrink-0" />
                 <select
                   value={selectedTimeRange}
                   onChange={(e) => setSelectedTimeRange(e.target.value)}
-                  className="bg-transparent text-xs text-gray-200 focus:outline-none cursor-pointer"
+                  className="w-full min-w-0 bg-transparent text-xs text-gray-200 focus:outline-none cursor-pointer"
                 >
                   <option value="ALL" className="bg-zinc-900">{t.gallery.timeFilterAll}</option>
                   <option value="06:00-09:00" className="bg-zinc-900">{t.gallery.timeFilterStart}</option>
@@ -238,7 +238,7 @@ export default function EventPage({ params }: { params: Promise<{ slug: string }
               {(dorsalSearch || selectedTimeRange !== 'ALL') && (
                 <button
                   onClick={handleResetFilters}
-                  className="flex h-10 items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 text-xs font-medium text-red-300 hover:bg-red-500/20 transition"
+                  className="col-span-2 sm:col-span-1 flex h-10 items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 text-xs font-medium text-red-300 hover:bg-red-500/20 transition"
                 >
                   <FilterX className="h-3.5 w-3.5" /> {t.gallery.clearFilters}
                 </button>

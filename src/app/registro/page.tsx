@@ -106,11 +106,11 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+    <div className="relative flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4 py-8 sm:py-12 pb-safe sm:px-6 lg:px-8">
       {/* Background glow */}
       <div className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-96 w-96 -translate-x-1/2 rounded-full bg-amber-500/15 blur-3xl" />
 
-      <div className="w-full max-w-lg space-y-6">
+      <div className="w-full max-w-lg space-y-5 sm:space-y-6">
         {/* Brand Header */}
         <div className="text-center">
           <Link href="/" className="inline-block">
@@ -125,33 +125,33 @@ export default function RegisterPage() {
         </div>
 
         {/* Card Box */}
-        <div className="rounded-3xl border border-white/[0.08] bg-[#11131a]/90 p-8 shadow-2xl backdrop-blur-xl">
+        <div className="rounded-2xl sm:rounded-3xl border border-white/[0.08] bg-[#11131a]/90 p-5 sm:p-8 shadow-2xl backdrop-blur-xl">
           {/* Role Selector Tabs */}
-          <div className="mb-6 grid grid-cols-2 gap-2 rounded-2xl bg-black/40 p-1.5 border border-white/[0.08]">
+          <div className="mb-6 grid grid-cols-2 gap-1.5 sm:gap-2 rounded-2xl bg-black/40 p-1.5 border border-white/[0.08]">
             <button
               type="button"
               onClick={() => setRole('PHOTOGRAPHER')}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-bold transition ${
                 role === 'PHOTOGRAPHER'
                   ? 'bg-amber-500 text-black shadow-md'
                   : 'text-gray-400 hover:text-white'
               }`}
             >
-              <Camera className="h-4 w-4" />
-              <span>Soy Fotógrafo</span>
+              <Camera className="h-4 w-4 shrink-0" />
+              <span className="truncate">Soy Fotógrafo</span>
             </button>
 
             <button
               type="button"
               onClick={() => setRole('CUSTOMER')}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-bold transition ${
                 role === 'CUSTOMER'
                   ? 'bg-amber-500 text-black shadow-md'
                   : 'text-gray-400 hover:text-white'
               }`}
             >
-              <Award className="h-4 w-4" />
-              <span>Soy Atleta / Invitado</span>
+              <Award className="h-4 w-4 shrink-0" />
+              <span className="truncate">Atleta / Invitado</span>
             </button>
           </div>
 
@@ -211,7 +211,7 @@ export default function RegisterPage() {
                   Nombre de usuario público (Tu enlace de vitrina)
                 </label>
                 <div className="flex">
-                  <span className="inline-flex items-center rounded-l-xl border border-r-0 border-white/[0.1] bg-white/[0.04] px-3 text-[11px] text-gray-400 font-mono">
+                  <span className="inline-flex shrink-0 items-center rounded-l-xl border border-r-0 border-white/[0.1] bg-white/[0.04] px-2.5 sm:px-3 text-[11px] text-gray-400 font-mono">
                     fototime.mx/p/
                   </span>
                   <input
@@ -220,7 +220,7 @@ export default function RegisterPage() {
                     placeholder="rodrigo-fotos"
                     value={username}
                     onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
-                    className="w-full rounded-r-xl border border-white/[0.1] bg-black/40 px-3 py-2.5 text-xs text-amber-400 font-medium placeholder-gray-500 focus:border-amber-500/60 focus:outline-none"
+                    className="min-w-0 w-full rounded-r-xl border border-white/[0.1] bg-black/40 px-3 py-2.5 text-xs text-amber-400 font-medium placeholder-gray-500 focus:border-amber-500/60 focus:outline-none"
                   />
                 </div>
               </div>

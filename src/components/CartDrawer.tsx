@@ -31,9 +31,9 @@ export default function CartDrawer() {
       <div className="absolute inset-0" onClick={() => setIsOpen(false)} />
 
       {/* Drawer */}
-      <div className="relative flex h-full w-full max-w-md flex-col border-l border-white/[0.08] bg-[#0c0e14] shadow-2xl">
+      <div className="relative flex h-[100dvh] w-full max-w-md flex-col border-l border-white/[0.08] bg-[#0c0e14] shadow-2xl pt-safe">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] p-5">
+        <div className="flex items-center justify-between border-b border-white/[0.08] p-4 sm:p-5">
           <div className="flex items-center gap-2">
             <ShoppingBag className="h-5 w-5 text-amber-500" />
             <h2 className="text-lg font-bold text-white">{t.cart.title}</h2>
@@ -124,7 +124,7 @@ export default function CartDrawer() {
 
         {/* Footer Summary & Checkout */}
         {items.length > 0 && (
-          <div className="border-t border-white/[0.08] bg-[#090a0f] p-5 space-y-3">
+          <div className="border-t border-white/[0.08] bg-[#090a0f] px-4 pt-4 sm:p-5 pb-safe space-y-3">
             <div className="space-y-1.5 text-xs text-gray-400">
               <div className="flex justify-between">
                 <span>{t.cart.subtotal} ({items.length} {t.cart.photosCount}):</span>

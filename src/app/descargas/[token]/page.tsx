@@ -125,9 +125,9 @@ export default function DownloadsPage({
   const isPaid = order.status === 'PAID';
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:py-14 pb-safe sm:px-6 lg:px-8">
       <div
-        className={`rounded-3xl border p-8 sm:p-10 shadow-2xl ${
+        className={`rounded-2xl sm:rounded-3xl border p-5 sm:p-10 shadow-2xl ${
           isPaid
             ? 'border-emerald-500/30 bg-gradient-to-b from-emerald-500/10 via-[#11131a] to-[#090a0f]'
             : 'border-amber-500/30 bg-gradient-to-b from-amber-500/10 via-[#11131a] to-[#090a0f]'
@@ -166,7 +166,7 @@ export default function DownloadsPage({
             <div className="mt-6">
               <a
                 href={`/api/download/${encodeURIComponent(order.downloadToken)}/zip`}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-6 py-3 text-xs sm:text-sm font-black text-black shadow-lg shadow-amber-500/20 hover:brightness-110 active:scale-95 transition"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-6 py-3.5 sm:py-3 text-xs sm:text-sm font-black text-black shadow-lg shadow-amber-500/20 hover:brightness-110 active:scale-95 transition"
               >
                 <Archive className="h-4 w-4 stroke-[2.4]" />
                 <span>
@@ -218,12 +218,12 @@ export default function DownloadsPage({
               {isPaid && item.downloadUrl ? (
                 <a
                   href={item.downloadUrl}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-black hover:bg-amber-400 active:scale-95 transition"
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2.5 sm:py-2 text-xs font-bold text-black hover:bg-amber-400 active:scale-95 transition"
                 >
                   <Download className="h-3.5 w-3.5" /> {t.downloads.downloadSingle}
                 </a>
               ) : (
-                <span className="rounded-lg border border-white/[0.1] px-3 py-1.5 text-[11px] text-gray-400">
+                <span className="rounded-lg border border-white/[0.1] px-3 py-1.5 text-center text-[11px] text-gray-400">
                   {t.downloads.lockedNote}
                 </span>
               )}
@@ -231,15 +231,15 @@ export default function DownloadsPage({
           ))}
         </div>
 
-        <div className="mt-8 flex items-center justify-between border-t border-white/[0.08] pt-5 text-xs">
-          <div className="flex items-center gap-1.5 text-gray-400">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
-            <span>
+        <div className="mt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-white/[0.08] pt-5 text-xs">
+          <div className="flex items-start sm:items-center gap-1.5 text-gray-400 min-w-0">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5 sm:mt-0" />
+            <span className="break-all">
               {t.downloads.permanentLink} {order.customerEmail}
             </span>
           </div>
 
-          <Link href="/explorar" className="font-bold text-amber-400 hover:underline">
+          <Link href="/explorar" className="font-bold text-amber-400 hover:underline shrink-0">
             {t.downloads.exploreMore} →
           </Link>
         </div>

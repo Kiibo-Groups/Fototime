@@ -80,18 +80,23 @@ export default function WatermarkedPhoto({ photo, event, onOpenLightbox }: Water
           )}
         </div>
 
-        {/* Hover Action Overlay */}
-        <div className="absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/85 via-transparent to-transparent p-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+        {/* Action Overlay: always visible on touch/mobile, hover-reveal on desktop */}
+        <div className="absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/85 via-black/15 to-transparent p-3 opacity-100 sm:opacity-0 transition-opacity duration-200 sm:group-hover:opacity-100">
           <button
-            onClick={() => onOpenLightbox(photo)}
-            className="flex items-center gap-1.5 rounded-lg bg-black/60 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md hover:bg-black/90 transition"
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenLightbox(photo);
+            }}
+            className="flex items-center gap-1.5 rounded-lg bg-black/70 px-3 py-2 text-xs font-medium text-white backdrop-blur-md hover:bg-black/90 active:scale-95 transition"
           >
             <Eye className="h-3.5 w-3.5" /> Ampliar
           </button>
 
           <button
+            type="button"
             onClick={handleCartToggle}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold shadow-lg transition-all ${
+            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold shadow-lg transition-all ${
               inCart
                 ? 'bg-emerald-500 text-black hover:bg-emerald-400'
                 : 'bg-amber-500 text-black hover:bg-amber-400 active:scale-95'
