@@ -9,8 +9,11 @@ function getPlatformFeeRate(plan?: string | null): number {
 }
 
 function getBaseUrl(req: Request): string {
-  const host = req.headers.get('host') || 'localhost:3000';
-  const proto = req.headers.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
+  const forwardedHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || req.headers.get('host') || 'localhost:3000';
+  const proto =
+    req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
+    (host.includes('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
   return `${proto}://${host}`;
 }
 
@@ -24,6 +27,7 @@ export async function POST(req: Request) {
       photoIds,
       couponCode,
       gateway = 'mercadopago',
+      runnerPack,
     } = body;
 
     if (!customerName?.trim() || !customerEmail?.trim()) {
@@ -84,9 +88,42 @@ export async function POST(req: Request) {
     else if (photos.length >= 3) packDiscountPct = 15;
 
     let afterPackTotal = subtotal - Math.round((subtotal * packDiscountPct) / 100);
+    let orderType: 'INDIVIDUAL' | 'RUNNER_PACK' | 'FULL_ALBUM' = 'INDIVIDUAL';
+    let runnerDorsal: string | null = null;
 
-    // Apply fixed Full Album Price cap if applicable
-    if (primaryEvent.fullAlbumPrice) {
+    // 1. Validate & apply fixed "Todas mis fotos" Runner Pack (server-verified)
+    if (
+      runnerPack &&
+      typeof runnerPack === 'object' &&
+      runnerPack.eventId === primaryEvent.id &&
+      typeof runnerPack.matchValue === 'string' &&
+      runnerPack.matchValue.trim().length > 0
+    ) {
+      const normalizedDorsal = runnerPack.matchValue
+        .trim()
+        .replace(/^#+/, '')
+        .toUpperCase();
+      const minPhotos = primaryEvent.runnerPackMinPhotos || 2;
+      const fixedPackPrice = primaryEvent.runnerPackPrice
+        ? Number(primaryEvent.runnerPackPrice)
+        : primaryEvent.fullAlbumPrice
+        ? Number(primaryEvent.fullAlbumPrice)
+        : 0;
+
+      const allSameEvent = photos.every((p) => p.eventId === primaryEvent.id);
+      const allMatchDorsal =
+        runnerPack.matchType === 'DORSAL' &&
+        photos.every((p) => (p.dorsal || '').trim().toUpperCase() === normalizedDorsal);
+
+      if (allSameEvent && allMatchDorsal && photos.length >= minPhotos && fixedPackPrice > 0) {
+        afterPackTotal = Math.min(subtotal, afterPackTotal, fixedPackPrice);
+        orderType = 'RUNNER_PACK';
+        runnerDorsal = normalizedDorsal;
+      }
+    }
+
+    // 2. Fallback: Apply fixed Full Album Price cap if not already a Runner Pack
+    if (orderType !== 'RUNNER_PACK' && primaryEvent.fullAlbumPrice) {
       const fullAlbumPrice = Number(primaryEvent.fullAlbumPrice);
       const totalEventPhotos = await prisma.photo.count({
         where: { eventId: primaryEvent.id },
@@ -94,6 +131,7 @@ export async function POST(req: Request) {
       const hasAllPhotos = totalEventPhotos > 1 && photos.length >= totalEventPhotos;
       if (fullAlbumPrice > 0 && (hasAllPhotos || (photos.length > 1 && afterPackTotal > fullAlbumPrice))) {
         afterPackTotal = Math.min(afterPackTotal, fullAlbumPrice);
+        if (hasAllPhotos) orderType = 'FULL_ALBUM';
       }
     }
 
@@ -145,6 +183,8 @@ export async function POST(req: Request) {
         netAmount,
         couponId: appliedCoupon?.id || null,
         gateway: gateway === 'stripe' ? 'stripe' : 'mercadopago',
+        orderType,
+        runnerDorsal,
         status: 'PENDING',
         items: {
           create: itemEntries.map((item) => ({
@@ -162,11 +202,16 @@ export async function POST(req: Request) {
     const mpConfig = await getMercadoPagoConfig();
     const mpAccessToken = mpConfig.accessToken;
     if (gateway === 'mercadopago' && mpAccessToken) {
+      const mpItemTitle =
+        orderType === 'RUNNER_PACK' && runnerDorsal
+          ? `Paquete Todas mis fotos (#${runnerDorsal}) - ${primaryEvent.title} (${photos.length} fotos HD)`
+          : `${primaryEvent.title} (${photos.length} foto${photos.length > 1 ? 's' : ''} HD)`;
+
       const mpPayload = {
         items: [
           {
             id: order.id,
-            title: `${primaryEvent.title} (${photos.length} foto${photos.length > 1 ? 's' : ''} HD)`,
+            title: mpItemTitle,
             quantity: 1,
             currency_id: 'MXN',
             unit_price: totalAmount,
@@ -204,13 +249,16 @@ export async function POST(req: Request) {
         );
       }
 
-      const checkoutUrl = mpData.sandbox_init_point || mpData.init_point;
+      const checkoutUrl =
+        mpConfig.mode === 'production'
+          ? mpData.init_point || mpData.sandbox_init_point
+          : mpData.sandbox_init_point || mpData.init_point;
       return NextResponse.json({
         success: true,
         orderId: order.id,
         downloadToken: order.downloadToken,
         checkoutUrl,
-        mode: 'mercadopago',
+        mode: mpConfig.mode === 'production' ? 'mercadopago_production' : 'mercadopago_sandbox',
       });
     }
 

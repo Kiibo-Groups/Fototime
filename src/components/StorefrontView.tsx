@@ -17,6 +17,7 @@ interface StorefrontEvent {
   coverImage: string | null;
   pricePerPhoto: number;
   photosCount: number;
+  galleryStatus?: 'COMING_SOON' | 'READY';
 }
 
 interface StorefrontProps {
@@ -138,10 +139,18 @@ export default function StorefrontView({ photographer, events }: StorefrontProps
                     {event.category}
                   </span>
 
+                  {(event.galleryStatus === 'COMING_SOON' || event.photosCount === 0) && (
+                    <span className="absolute top-3 right-3 rounded-full border border-sky-400/40 bg-sky-500/90 px-2.5 py-0.5 text-[10px] font-extrabold text-black shadow">
+                      🔔 Próximamente · Pedir aviso
+                    </span>
+                  )}
+
                   <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-md bg-black/70 px-2 py-1 text-xs text-gray-200 backdrop-blur-md">
                     <Camera className="h-3 w-3 text-amber-400" />
                     <span>
-                      {event.photosCount.toLocaleString('es-MX')} {t.common.photos}
+                      {event.photosCount > 0
+                        ? `${event.photosCount.toLocaleString('es-MX')} ${t.common.photos}`
+                        : 'En preparación'}
                     </span>
                   </div>
                 </div>

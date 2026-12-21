@@ -19,7 +19,17 @@ import { useCart } from '@/context/CartContext';
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, subtotal, discount, total, discountPercent, clearCart, formatCurrency } = useCart();
+  const {
+    items,
+    runnerPack,
+    isRunnerPackApplied,
+    subtotal,
+    discount,
+    total,
+    discountPercent,
+    clearCart,
+    formatCurrency,
+  } = useCart();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -85,6 +95,14 @@ export default function CheckoutPage() {
           photoIds: items.map((i) => i.photo.id),
           couponCode: appliedCoupon?.code,
           gateway: paymentMethod,
+          runnerPack:
+            isRunnerPackApplied && runnerPack
+              ? {
+                  eventId: runnerPack.eventId,
+                  matchType: runnerPack.matchType,
+                  matchValue: runnerPack.matchValue,
+                }
+              : undefined,
         }),
       });
 
@@ -277,6 +295,18 @@ export default function CheckoutPage() {
           <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 lg:sticky lg:top-24 space-y-4">
             <h2 className="text-sm font-bold text-white">Resumen del Pedido (MXN)</h2>
 
+            {isRunnerPackApplied && runnerPack && (
+              <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs space-y-1">
+                <p className="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                  Paquete “Todas mis fotos” (#{runnerPack.matchValue})
+                </p>
+                <p className="text-[11px] text-gray-300 leading-relaxed">
+                  Incluye las {runnerPack.photoIds.length} fotos encontradas al momento de esta compra. Fotos subidas después no quedan incluidas automáticamente.
+                </p>
+              </div>
+            )}
+
             {items.length === 0 ? (
               <p className="text-xs text-gray-400">No hay fotos en el carrito.</p>
             ) : (
@@ -348,7 +378,10 @@ export default function CheckoutPage() {
               {discount > 0 && (
                 <div className="flex justify-between text-emerald-400 font-semibold">
                   <span className="flex items-center gap-1">
-                    <Sparkles className="h-3 w-3" /> Descuento Pack ({discountPercent}%):
+                    <Sparkles className="h-3 w-3" />{' '}
+                    {isRunnerPackApplied && runnerPack
+                      ? `Paquete Todas mis fotos (#${runnerPack.matchValue}):`
+                      : `Descuento Pack (${discountPercent}%):`}
                   </span>
                   <span>-{formatCurrency(discount)}</span>
                 </div>

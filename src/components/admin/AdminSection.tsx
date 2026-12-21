@@ -20,6 +20,9 @@ import {
   Eye,
   EyeOff,
   Camera,
+  BellRing,
+  Send,
+  MessageSquare,
 } from 'lucide-react';
 
 export type AdminSectionType =
@@ -56,6 +59,8 @@ interface AdminOrder {
   platformFee: number;
   netAmount: number;
   gateway: string;
+  orderType?: string;
+  runnerDorsal?: string | null;
   status: string;
   downloadToken: string;
   createdAt: string;
@@ -68,11 +73,15 @@ interface AdminEvent {
   category: string;
   location: string;
   isPublished: boolean;
+  galleryStatus?: 'COMING_SOON' | 'READY';
   pricePerPhoto: number;
+  runnerPackPrice?: number | null;
   photographerName: string;
   photographerUsername: string | null;
   photosCount: number;
   ordersCount: number;
+  pendingAlertsCount?: number;
+  notifiedAlertsCount?: number;
 }
 
 interface AdminUser {
@@ -155,6 +164,13 @@ export default function AdminSection({ section }: { section: AdminSectionType })
   const [editUserQuota, setEditUserQuota] = useState('');
   const [tempPasswordBanner, setTempPasswordBanner] = useState<{ email: string; password: string } | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
+  const [testEmailTo, setTestEmailTo] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+  const [notifyingEventId, setNotifyingEventId] = useState<string | null>(null);
+  const [adminCurrentPw, setAdminCurrentPw] = useState('');
+  const [adminNewPw, setAdminNewPw] = useState('');
+  const [adminConfirmPw, setAdminConfirmPw] = useState('');
+  const [savingAdminPw, setSavingAdminPw] = useState(false);
 
   const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setFeedback({ type, text });
@@ -333,6 +349,101 @@ export default function AdminSection({ section }: { section: AdminSectionType })
       showToast('success', `Orden actualizada a ${status}.`);
     } catch (err: unknown) {
       showToast('error', err instanceof Error ? err.message : 'Error al actualizar orden.');
+    }
+  };
+
+  const handleAdminChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminNewPw.length < 8) {
+      showToast('error', 'La nueva contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    if (adminNewPw !== adminConfirmPw) {
+      showToast('error', 'Las contraseñas nuevas no coinciden.');
+      return;
+    }
+    setSavingAdminPw(true);
+    try {
+      const res = await fetch('/api/profile/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          currentPassword: adminCurrentPw,
+          newPassword: adminNewPw,
+          confirmPassword: adminConfirmPw,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo actualizar la contraseña.');
+      setAdminCurrentPw('');
+      setAdminNewPw('');
+      setAdminConfirmPw('');
+      showToast('success', data.message || 'Contraseña SuperAdmin actualizada.');
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al actualizar contraseña.');
+    } finally {
+      setSavingAdminPw(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    setSendingTestEmail(true);
+    try {
+      const res = await fetch('/api/admin/settings/test-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ to: testEmailTo.trim() || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error enviando correo de prueba.');
+      showToast('success', data.message || 'Correo de prueba enviado.');
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error enviando correo de prueba.');
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
+
+  const handleAdminNotifyEvent = async (ev: AdminEvent) => {
+    if (ev.photosCount === 0) {
+      showToast('error', 'Este evento aún no tiene fotos subidas.');
+      return;
+    }
+    const pending = ev.pendingAlertsCount ?? 0;
+    if (!window.confirm(`¿Marcar "${ev.title}" como lista y enviar aviso a ${pending} corredor(es) pendientes?`)) {
+      return;
+    }
+    setNotifyingEventId(ev.id);
+    try {
+      const res = await fetch(`/api/events/${ev.id}/notify-ready`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error enviando avisos.');
+      setEvents((prev) =>
+        prev.map((item) =>
+          item.id === ev.id
+            ? {
+                ...item,
+                galleryStatus: data.event.galleryStatus,
+                isPublished: data.event.isPublished,
+                pendingAlertsCount: data.event.pendingAlertsCount,
+                notifiedAlertsCount: data.event.notifiedAlertsCount,
+              }
+            : item
+        )
+      );
+      showToast(
+        'success',
+        `Avisos procesados: ${data.dispatch.emailsSent} correo(s)${data.dispatch.whatsappSent ? ` · ${data.dispatch.whatsappSent} WA` : ''}${data.dispatch.failedCount ? ` · ${data.dispatch.failedCount} fallidos` : ''}.`
+      );
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error enviando avisos.');
+    } finally {
+      setNotifyingEventId(null);
     }
   };
 
@@ -877,6 +988,7 @@ export default function AdminSection({ section }: { section: AdminSectionType })
       {/* 4. CONFIGURACIÓN DE API KEYS Y COMISIONES                      */}
       {/* ============================================================== */}
       {section === 'configuracion' && (
+        <div className="space-y-8">
         <form onSubmit={handleSaveSettings} className="space-y-6">
           <div>
             <h1 className="font-display text-2xl font-bold text-white">
@@ -1022,6 +1134,137 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                     className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
                   />
                 </div>
+
+                {/* Test Email Box */}
+                <div className="border-t border-white/[0.06] pt-3 space-y-2">
+                  <label className="block text-[11px] font-semibold text-gray-300">
+                    Probar plantilla de aviso por correo (guarda primero tu Resend API Key)
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="email"
+                      placeholder="correo-prueba@dominio.com (vacío = tu correo admin)"
+                      value={testEmailTo}
+                      onChange={(e) => setTestEmailTo(e.target.value)}
+                      className="min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                    />
+                    <button
+                      type="button"
+                      disabled={sendingTestEmail}
+                      onClick={handleSendTestEmail}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/25 disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>{sendingTestEmail ? 'Enviando...' : 'Probar correo'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* WhatsApp Business API (Standby / Optional) */}
+              <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs">
+                <div className="flex items-center justify-between border-b border-white/[0.06] pb-3 gap-2">
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <MessageSquare className="h-4 w-4 text-emerald-400" />
+                    WhatsApp Business API (Opcional)
+                  </h2>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      (settingsForm.WHATSAPP_PROVIDER || 'none') === 'none'
+                        ? 'bg-zinc-800 text-gray-400'
+                        : 'bg-emerald-500/20 text-emerald-300'
+                    }`}
+                  >
+                    {(settingsForm.WHATSAPP_PROVIDER || 'none') === 'none' ? 'En Standby' : 'Activo'}
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-gray-400 leading-relaxed">
+                  Conector listo para activar cuando Fototime cuente con cuenta verificada ante Meta Cloud API o proveedor webhook. Mientras permanezca en standby, los avisos salen únicamente por correo sin afectar el flujo.
+                </p>
+
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">Proveedor WhatsApp</label>
+                  <select
+                    value={settingsForm.WHATSAPP_PROVIDER || 'none'}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, WHATSAPP_PROVIDER: e.target.value })}
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                  >
+                    <option value="none">Desactivado / Standby (Solo Correo)</option>
+                    <option value="meta_cloud">Meta WhatsApp Cloud API</option>
+                    <option value="webhook">Proveedor Externo (Webhook HTTP)</option>
+                  </select>
+                </div>
+
+                {settingsForm.WHATSAPP_PROVIDER === 'meta_cloud' && (
+                  <>
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">Phone Number ID</label>
+                      <input
+                        type="text"
+                        placeholder="Ej. 102938475610293"
+                        value={settingsForm.WHATSAPP_PHONE_NUMBER_ID || ''}
+                        onChange={(e) =>
+                          setSettingsForm({ ...settingsForm, WHATSAPP_PHONE_NUMBER_ID: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">Access Token (Cifrado)</label>
+                      <input
+                        type="text"
+                        placeholder="EAA..."
+                        value={settingsForm.WHATSAPP_ACCESS_TOKEN || ''}
+                        onChange={(e) =>
+                          setSettingsForm({ ...settingsForm, WHATSAPP_ACCESS_TOKEN: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">Nombre de Plantilla Meta</label>
+                      <input
+                        type="text"
+                        placeholder="fototime_galeria_lista"
+                        value={settingsForm.WHATSAPP_TEMPLATE_NAME || 'fototime_galeria_lista'}
+                        onChange={(e) =>
+                          setSettingsForm({ ...settingsForm, WHATSAPP_TEMPLATE_NAME: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {settingsForm.WHATSAPP_PROVIDER === 'webhook' && (
+                  <>
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">URL del Webhook (Cifrado)</label>
+                      <input
+                        type="text"
+                        placeholder="https://tu-proveedor.com/send"
+                        value={settingsForm.WHATSAPP_WEBHOOK_URL || ''}
+                        onChange={(e) =>
+                          setSettingsForm({ ...settingsForm, WHATSAPP_WEBHOOK_URL: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-gray-300 font-semibold mb-1">Bearer Token (Opcional, Cifrado)</label>
+                      <input
+                        type="text"
+                        placeholder="Token opcional"
+                        value={settingsForm.WHATSAPP_ACCESS_TOKEN || ''}
+                        onChange={(e) =>
+                          setSettingsForm({ ...settingsForm, WHATSAPP_ACCESS_TOKEN: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -1034,6 +1277,67 @@ export default function AdminSection({ section }: { section: AdminSectionType })
             {savingConfig ? 'Cifrando y guardando...' : 'Guardar Configuración Global'}
           </button>
         </form>
+
+        {/* SuperAdmin own password update */}
+        <form
+          onSubmit={handleAdminChangePassword}
+          className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs"
+        >
+          <div className="border-b border-white/[0.06] pb-3">
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <Key className="h-4 w-4 text-amber-400" /> Cambiar mi Contraseña de SuperAdmin
+            </h2>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Actualiza la clave de acceso de tu cuenta SuperAdmin actual (mínimo 8 caracteres).
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-gray-300 font-semibold mb-1">Contraseña Actual *</label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={adminCurrentPw}
+                onChange={(e) => setAdminCurrentPw(e.target.value)}
+                className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-gray-300 font-semibold mb-1">Nueva Contraseña *</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                placeholder="Mínimo 8 caracteres"
+                value={adminNewPw}
+                onChange={(e) => setAdminNewPw(e.target.value)}
+                className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-gray-300 font-semibold mb-1">Confirmar Nueva *</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={adminConfirmPw}
+                onChange={(e) => setAdminConfirmPw(e.target.value)}
+                className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={savingAdminPw}
+            className="w-full sm:w-auto rounded-xl border border-amber-400/40 bg-amber-400/15 px-5 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-black transition disabled:opacity-50"
+          >
+            {savingAdminPw ? 'Actualizando...' : 'Actualizar Contraseña SuperAdmin'}
+          </button>
+        </form>
+        </div>
       )}
 
       {/* ============================================================== */}
@@ -1078,6 +1382,11 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                       <p className="font-semibold text-white truncate">{o.eventTitle}</p>
                       <p className="text-gray-400">
                         {o.photographerName} · {o.itemsCount} foto(s)
+                        {o.orderType === 'RUNNER_PACK' && (
+                          <span className="ml-1.5 rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                            Paquete {o.runnerDorsal ? `#${o.runnerDorsal}` : 'Corredor'}
+                          </span>
+                        )}
                       </p>
                     </div>
 
@@ -1133,7 +1442,14 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                         </td>
                         <td className="p-3.5">
                           <p className="text-white">{o.eventTitle}</p>
-                          <p className="text-[11px] text-gray-400">{o.photographerName} · {o.itemsCount} foto(s)</p>
+                          <p className="text-[11px] text-gray-400">
+                            {o.photographerName} · {o.itemsCount} foto(s)
+                            {o.orderType === 'RUNNER_PACK' && (
+                              <span className="ml-1.5 rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                                Paquete {o.runnerDorsal ? `#${o.runnerDorsal}` : 'Corredor'}
+                              </span>
+                            )}
+                          </p>
                         </td>
                         <td className="p-3.5">
                           <p className="font-bold text-amber-400">${o.totalAmount} MXN</p>
@@ -1208,6 +1524,21 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                       {ev.photosCount} fotos · ${ev.pricePerPhoto} MXN
                     </span>
                   </div>
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06] text-[11px]">
+                    <span className="inline-flex items-center gap-1 text-gray-300">
+                      <BellRing className="h-3 w-3 text-amber-400" />
+                      {ev.pendingAlertsCount ?? 0} pendientes · {ev.notifiedAlertsCount ?? 0} avisados
+                    </span>
+                    {(ev.galleryStatus === 'COMING_SOON' || (ev.pendingAlertsCount ?? 0) > 0) && (
+                      <button
+                        onClick={() => handleAdminNotifyEvent(ev)}
+                        disabled={notifyingEventId === ev.id || ev.photosCount === 0}
+                        className="rounded-lg bg-amber-400 px-2.5 py-1 text-[10px] font-bold text-black disabled:opacity-45"
+                      >
+                        {notifyingEventId === ev.id ? 'Enviando...' : 'Avisar ahora'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -1220,6 +1551,7 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                     <th className="p-3.5 font-semibold">Álbum</th>
                     <th className="p-3.5 font-semibold">Fotógrafo</th>
                     <th className="p-3.5 font-semibold">Fotos / Precio</th>
+                    <th className="p-3.5 font-semibold">Avisos Corredores</th>
                     <th className="p-3.5 font-semibold">Visibilidad</th>
                   </tr>
                 </thead>
@@ -1233,7 +1565,31 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                         <p className="text-[11px] text-gray-400">{ev.location}</p>
                       </td>
                       <td className="p-3.5">{ev.photographerName}</td>
-                      <td className="p-3.5">{ev.photosCount} fotos · ${ev.pricePerPhoto} MXN</td>
+                      <td className="p-3.5">
+                        <p>{ev.photosCount} fotos · ${ev.pricePerPhoto} MXN</p>
+                        {ev.runnerPackPrice && (
+                          <p className="text-[10px] text-emerald-400">
+                            Paquete corredor: ${ev.runnerPackPrice} MXN
+                          </p>
+                        )}
+                      </td>
+                      <td className="p-3.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-gray-300">
+                            {ev.pendingAlertsCount ?? 0} pend. / {ev.notifiedAlertsCount ?? 0} env.
+                          </span>
+                          {(ev.galleryStatus === 'COMING_SOON' || (ev.pendingAlertsCount ?? 0) > 0) && (
+                            <button
+                              onClick={() => handleAdminNotifyEvent(ev)}
+                              disabled={notifyingEventId === ev.id || ev.photosCount === 0}
+                              className="inline-flex items-center gap-1 rounded-lg bg-amber-400/20 px-2 py-1 text-[10px] font-bold text-amber-300 hover:bg-amber-400 hover:text-black transition disabled:opacity-40"
+                            >
+                              <Send className="h-3 w-3" />
+                              <span>{notifyingEventId === ev.id ? '...' : 'Avisar'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
                       <td className="p-3.5">
                         <button
                           onClick={() => handleToggleEventModeration(ev)}

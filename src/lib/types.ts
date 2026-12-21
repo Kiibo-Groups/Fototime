@@ -38,14 +38,30 @@ export interface EventItem {
   photoCount: number;
   pricePerPhoto: number;
   fullAlbumPrice: number;
+  runnerPackPrice?: number;
+  runnerPackMinPhotos?: number;
+  galleryStatus?: 'COMING_SOON' | 'READY';
+  whatsappAlertsEnabled?: boolean;
   fullAlbumDiscountPercent: number;
   tags: string[];
+}
+
+export interface RunnerPackSelection {
+  eventId: string;
+  eventTitle: string;
+  matchType: 'DORSAL' | 'FACE';
+  matchValue: string;
+  photoIds: string[];
+  fixedPrice: number;
+  minPhotos: number;
 }
 
 export interface CartItem {
   photo: Photo;
   event: Pick<EventItem, 'id' | 'title' | 'slug' | 'pricePerPhoto'> & {
     fullAlbumPrice?: number;
+    runnerPackPrice?: number;
+    runnerPackMinPhotos?: number;
     photoCount?: number;
   };
 }

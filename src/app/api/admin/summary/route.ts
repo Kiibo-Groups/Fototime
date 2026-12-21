@@ -59,6 +59,7 @@ export async function GET() {
         include: {
           photographer: { select: { name: true, email: true, username: true } },
           _count: { select: { photos: true, orders: true } },
+          alertSubscriptions: { select: { notifiedAt: true } },
         },
       }),
     ]);
@@ -90,6 +91,8 @@ export async function GET() {
         platformFee: Number(o.platformFee),
         netAmount: Number(o.netAmount),
         gateway: o.gateway,
+        orderType: o.orderType,
+        runnerDorsal: o.runnerDorsal,
         status: o.status,
         downloadToken: o.downloadToken,
         createdAt: o.createdAt.toISOString(),
@@ -101,11 +104,19 @@ export async function GET() {
         category: ev.category,
         location: ev.location,
         isPublished: ev.isPublished,
+        galleryStatus: ev.galleryStatus,
         pricePerPhoto: Number(ev.pricePerPhoto),
+        runnerPackPrice: ev.runnerPackPrice
+          ? Number(ev.runnerPackPrice)
+          : ev.fullAlbumPrice
+          ? Number(ev.fullAlbumPrice)
+          : null,
         photographerName: ev.photographer.name,
         photographerUsername: ev.photographer.username,
         photosCount: ev._count.photos,
         ordersCount: ev._count.orders,
+        pendingAlertsCount: ev.alertSubscriptions.filter((a) => !a.notifiedAt).length,
+        notifiedAlertsCount: ev.alertSubscriptions.filter((a) => Boolean(a.notifiedAt)).length,
         createdAt: ev.createdAt.toISOString(),
       })),
     });

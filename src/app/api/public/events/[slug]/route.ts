@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { getWhatsAppConfig } from '@/lib/settings';
 
 const DEFAULT_COVERS: Record<string, string> = {
   RUNNING: 'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=1200&auto=format&fit=crop&q=80',
@@ -63,6 +64,13 @@ export async function GET(
     }
 
     const pricePerPhoto = Number(event.pricePerPhoto);
+    const fullAlbumPrice = event.fullAlbumPrice
+      ? Number(event.fullAlbumPrice)
+      : Math.round(pricePerPhoto * 5);
+    const runnerPackPrice = event.runnerPackPrice
+      ? Number(event.runnerPackPrice)
+      : fullAlbumPrice;
+    const waConfig = await getWhatsAppConfig();
 
     return NextResponse.json({
       event: {
@@ -87,9 +95,11 @@ export async function GET(
         },
         photoCount: event.photos.length,
         pricePerPhoto,
-        fullAlbumPrice: event.fullAlbumPrice
-          ? Number(event.fullAlbumPrice)
-          : Math.round(pricePerPhoto * 5),
+        fullAlbumPrice,
+        runnerPackPrice,
+        runnerPackMinPhotos: event.runnerPackMinPhotos,
+        galleryStatus: event.galleryStatus,
+        whatsappAlertsEnabled: waConfig.enabled,
         fullAlbumDiscountPercent: event.fullAlbumDiscountPct,
         tags: [event.category.toLowerCase(), event.location.toLowerCase()],
       },

@@ -24,6 +24,8 @@ import {
   Hash,
   HardDrive,
   Shield,
+  BellRing,
+  Send,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/i18n/LanguageContext';
@@ -49,6 +51,12 @@ interface DashboardEvent {
   coverImage: string;
   pricePerPhoto: number;
   fullAlbumPrice: number | null;
+  runnerPackPrice?: number | null;
+  runnerPackMinPhotos?: number;
+  galleryStatus?: 'COMING_SOON' | 'READY';
+  galleryReadyAt?: string | null;
+  pendingAlertsCount?: number;
+  notifiedAlertsCount?: number;
   isPublished: boolean;
   photoCount: number;
   ordersCount: number;
@@ -63,6 +71,8 @@ interface DashboardOrder {
   dorsals: string[];
   itemsCount: number;
   gateway: string;
+  orderType?: string;
+  runnerDorsal?: string | null;
   totalAmount: number;
   platformFee: number;
   netAmount: number;
@@ -170,6 +180,13 @@ export default function DashboardSection({ section }: { section: DashboardSectio
   const [editClabe, setEditClabe] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
 
+  // Password change state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+
   // Mercado Pago modal
   const [isPaymentConfigOpen, setIsPaymentConfigOpen] = useState(false);
   const [mpCollectorId, setMpCollectorId] = useState('');
@@ -188,8 +205,11 @@ export default function DashboardSection({ section }: { section: DashboardSectio
   const [newEventCategory, setNewEventCategory] = useState('RUNNING');
   const [newEventPrice, setNewEventPrice] = useState('120');
   const [newEventAlbumPrice, setNewEventAlbumPrice] = useState('690');
+  const [newEventRunnerPackPrice, setNewEventRunnerPackPrice] = useState('490');
+  const [newEventGalleryStatus, setNewEventGalleryStatus] = useState<'COMING_SOON' | 'READY'>('COMING_SOON');
   const [newEventDescription, setNewEventDescription] = useState('');
   const [creatingEvent, setCreatingEvent] = useState(false);
+  const [notifyingEventId, setNotifyingEventId] = useState<string | null>(null);
 
   // Coupons
   const [couponCode, setCouponCode] = useState('');
@@ -381,6 +401,42 @@ export default function DashboardSection({ section }: { section: DashboardSectio
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      showToast('error', 'La nueva contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      showToast('error', 'Las contraseñas nuevas no coinciden.');
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const res = await fetch('/api/profile/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          currentPassword,
+          newPassword,
+          confirmPassword: confirmNewPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo actualizar la contraseña.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      showToast('success', data.message || '¡Contraseña actualizada correctamente!');
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al actualizar contraseña.');
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
   const handleAvatarUpload = async (file: File | undefined) => {
     if (!file) return;
     setUploadingAvatar(true);
@@ -441,6 +497,8 @@ export default function DashboardSection({ section }: { section: DashboardSectio
           category: newEventCategory,
           pricePerPhoto: Number(newEventPrice),
           fullAlbumPrice: Number(newEventAlbumPrice) || undefined,
+          runnerPackPrice: Number(newEventRunnerPackPrice) || undefined,
+          galleryStatus: newEventGalleryStatus,
           description: newEventDescription,
           isPublished: true,
         }),
@@ -496,6 +554,65 @@ export default function DashboardSection({ section }: { section: DashboardSectio
       showToast('success', `Álbum "${ev.title}" eliminado.`);
     } catch (err: unknown) {
       showToast('error', err instanceof Error ? err.message : 'Error al eliminar.');
+    }
+  };
+
+  const handleNotifyGalleryReady = async (ev: DashboardEvent) => {
+    if (ev.photoCount === 0) {
+      showToast('error', 'Primero sube al menos una foto antes de marcar la galería como lista.');
+      return;
+    }
+
+    const pending = ev.pendingAlertsCount ?? 0;
+    const confirmed = window.confirm(
+      pending > 0
+        ? `¿Marcar "${ev.title}" como galería lista y enviar aviso único a ${pending} corredor(es) en espera?`
+        : `¿Marcar "${ev.title}" como galería lista y publicada?`
+    );
+    if (!confirmed) return;
+
+    setNotifyingEventId(ev.id);
+    try {
+      const res = await fetch(`/api/events/${ev.id}/notify-ready`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error al enviar avisos.');
+
+      setEvents((prev) =>
+        prev.map((item) =>
+          item.id === ev.id
+            ? {
+                ...item,
+                isPublished: data.event.isPublished,
+                galleryStatus: data.event.galleryStatus,
+                galleryReadyAt: data.event.galleryReadyAt,
+                pendingAlertsCount: data.event.pendingAlertsCount,
+                notifiedAlertsCount: data.event.notifiedAlertsCount,
+              }
+            : item
+        )
+      );
+
+      const d = data.dispatch;
+      if (d.totalPending === 0) {
+        showToast('success', '¡Galería marcada como lista y publicada!');
+      } else if (d.failedCount > 0 && d.notifiedCount === 0) {
+        showToast(
+          'error',
+          `Galería lista, pero falló el envío a ${d.failedCount} suscriptor(es): ${d.errors?.[0] || 'Revisa Resend API Key en SuperAdmin'}`
+        );
+      } else {
+        showToast(
+          'success',
+          `¡Galería lista! Avisos enviados: ${d.emailsSent} correo(s)${d.whatsappSent ? ` y ${d.whatsappSent} WhatsApp` : ''}${d.failedCount ? ` (${d.failedCount} con error)` : ''}.`
+        );
+      }
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al marcar galería lista.');
+    } finally {
+      setNotifyingEventId(null);
     }
   };
 
@@ -1128,12 +1245,59 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                       </p>
                       <p className="mt-2 text-xs font-extrabold text-amber-400">
                         ${ev.pricePerPhoto} MXN / foto
-                        {ev.fullAlbumPrice ? (
-                          <span className="ml-2 text-[11px] font-normal text-gray-400">
-                            (Álbum: ${ev.fullAlbumPrice} MXN)
+                        {ev.runnerPackPrice ? (
+                          <span className="ml-2 text-[11px] font-semibold text-emerald-400">
+                            · Paquete corredor: ${ev.runnerPackPrice} MXN
                           </span>
                         ) : null}
                       </p>
+
+                      {/* Gallery Ready & Alerts Strip */}
+                      <div className="mt-3 rounded-xl border border-white/[0.07] bg-black/35 p-2.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              ev.galleryStatus === 'COMING_SOON'
+                                ? 'bg-sky-500/20 text-sky-300'
+                                : 'bg-emerald-500/20 text-emerald-300'
+                            }`}
+                          >
+                            {ev.galleryStatus === 'COMING_SOON' ? '⏳ Próximamente' : '✓ Galería lista'}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-gray-300 font-medium">
+                            <BellRing className="h-3 w-3 text-amber-400" />
+                            <span>
+                              {ev.pendingAlertsCount ?? 0} en espera
+                              {(ev.notifiedAlertsCount ?? 0) > 0
+                                ? ` · ${ev.notifiedAlertsCount} avisados`
+                                : ''}
+                            </span>
+                          </span>
+                        </div>
+
+                        {(ev.galleryStatus === 'COMING_SOON' || (ev.pendingAlertsCount ?? 0) > 0) && (
+                          <button
+                            type="button"
+                            disabled={notifyingEventId === ev.id || ev.photoCount === 0}
+                            onClick={() => handleNotifyGalleryReady(ev)}
+                            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-amber-300 transition disabled:opacity-45"
+                            title={
+                              ev.photoCount === 0
+                                ? 'Sube al menos 1 foto para marcar la galería como lista'
+                                : 'Publicar galería lista y enviar aviso único a los registrados'
+                            }
+                          >
+                            <Send className="h-3 w-3" />
+                            <span>
+                              {notifyingEventId === ev.id
+                                ? 'Enviando avisos...'
+                                : ev.galleryStatus === 'COMING_SOON'
+                                ? `Marcar lista y avisar (${ev.pendingAlertsCount ?? 0})`
+                                : `Avisar a ${ev.pendingAlertsCount ?? 0} pendiente(s)`}
+                            </span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
@@ -1348,7 +1512,12 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                   </div>
 
                   <div className="flex items-center justify-between border-t border-white/[0.06] pt-2.5">
-                    <div className="flex items-center gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      {order.orderType === 'RUNNER_PACK' && (
+                        <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                          Paquete {order.runnerDorsal ? `#${order.runnerDorsal}` : 'Corredor'}
+                        </span>
+                      )}
                       <span className="font-bold text-amber-400">
                         {order.dorsals.length > 0
                           ? order.dorsals.map((d) => `#${d}`).join(', ')
@@ -1392,6 +1561,11 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                       <td className="p-3.5 font-medium text-white">{order.customerEmail}</td>
                       <td className="p-3.5">{order.eventTitle}</td>
                       <td className="p-3.5 font-bold text-amber-400">
+                        {order.orderType === 'RUNNER_PACK' && (
+                          <span className="mr-1.5 inline-block rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                            Paquete {order.runnerDorsal ? `#${order.runnerDorsal}` : 'Corredor'}
+                          </span>
+                        )}
                         {order.dorsals.length > 0
                           ? order.dorsals.map((d) => `#${d}`).join(', ')
                           : `${order.itemsCount} foto(s)`}
@@ -1871,6 +2045,82 @@ export default function DashboardSection({ section }: { section: DashboardSectio
               {savingProfile ? 'Guardando...' : 'Guardar Perfil'}
             </button>
           </form>
+
+          {/* Security / Change Password Card */}
+          <form
+            onSubmit={handleChangePassword}
+            className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-amber-400" /> Seguridad y Contraseña
+                </h2>
+                <p className="text-[11px] text-gray-400 mt-0.5">
+                  Cambia tu contraseña de acceso en cualquier momento (mínimo 8 caracteres).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPasswords((prev) => !prev)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white"
+              >
+                {showPasswords ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                <span>{showPasswords ? 'Ocultar' : 'Mostrar'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="block text-gray-300 font-medium mb-1">Contraseña Actual *</label>
+                <input
+                  type={showPasswords ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-300 font-medium mb-1">Nueva Contraseña *</label>
+                <input
+                  type={showPasswords ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Mínimo 8 caracteres"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-300 font-medium mb-1">Confirmar Nueva *</label>
+                <input
+                  type={showPasswords ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Repite la contraseña"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingPassword}
+              className="w-full sm:w-auto rounded-xl border border-amber-400/40 bg-amber-400/15 px-5 py-3 sm:py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-black transition disabled:opacity-50"
+            >
+              {savingPassword ? 'Actualizando...' : 'Actualizar Contraseña'}
+            </button>
+          </form>
         </div>
       )}
 
@@ -2135,6 +2385,35 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                     onChange={(e) => setNewEventPrice(e.target.value)}
                     className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
                   />
+                </div>
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">
+                    Paquete “Todas mis fotos” (MXN) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="10"
+                    value={newEventRunnerPackPrice}
+                    onChange={(e) => setNewEventRunnerPackPrice(e.target.value)}
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">Estado inicial de galería</label>
+                  <select
+                    value={newEventGalleryStatus}
+                    onChange={(e) =>
+                      setNewEventGalleryStatus(e.target.value as 'COMING_SOON' | 'READY')
+                    }
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                  >
+                    <option value="COMING_SOON">Próximamente (captar avisos)</option>
+                    <option value="READY">Galería lista</option>
+                  </select>
                 </div>
                 <div>
                   <label className="block text-gray-300 font-semibold mb-1">Álbum Completo (MXN)</label>

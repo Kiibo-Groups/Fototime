@@ -1,12 +1,19 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { CartItem, Photo, EventItem } from '@/lib/types';
+import { CartItem, Photo, EventItem, RunnerPackSelection } from '@/lib/types';
 
 interface CartContextType {
   items: CartItem[];
+  runnerPack: RunnerPackSelection | null;
   addToCart: (photo: Photo, event: EventItem) => void;
   addFullAlbumToCart: (photos: Photo[], event: EventItem) => void;
+  addRunnerPackToCart: (
+    photos: Photo[],
+    event: EventItem,
+    matchType: 'DORSAL' | 'FACE',
+    matchValue: string
+  ) => void;
   removeFromCart: (photoId: string) => void;
   clearCart: () => void;
   isInCart: (photoId: string) => boolean;
@@ -15,6 +22,7 @@ interface CartContextType {
   total: number;
   discountPercent: number;
   isFullAlbumApplied: boolean;
+  isRunnerPackApplied: boolean;
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   toggleCart: () => void;
@@ -25,12 +33,15 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [runnerPack, setRunnerPack] = useState<RunnerPackSelection | null>(null);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem('fototime_cart');
       if (saved) setItems(JSON.parse(saved));
+      const savedPack = localStorage.getItem('fototime_runner_pack');
+      if (savedPack) setRunnerPack(JSON.parse(savedPack));
     } catch (e) {
       console.error(e);
     }
@@ -39,10 +50,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       localStorage.setItem('fototime_cart', JSON.stringify(items));
+      if (runnerPack) {
+        localStorage.setItem('fototime_runner_pack', JSON.stringify(runnerPack));
+      } else {
+        localStorage.removeItem('fototime_runner_pack');
+      }
     } catch (e) {
       console.error(e);
     }
-  }, [items]);
+  }, [items, runnerPack]);
 
   const toEventSummary = (event: EventItem) => ({
     id: event.id,
@@ -50,6 +66,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     slug: event.slug,
     pricePerPhoto: event.pricePerPhoto,
     fullAlbumPrice: event.fullAlbumPrice,
+    runnerPackPrice: event.runnerPackPrice,
+    runnerPackMinPhotos: event.runnerPackMinPhotos,
     photoCount: event.photoCount,
   });
 
@@ -63,6 +81,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addFullAlbumToCart = (photos: Photo[], event: EventItem) => {
     if (photos.length === 0) return;
+    setRunnerPack(null);
     setItems((prev) => {
       const existingIds = new Set(prev.map((i) => i.photo.id));
       const newItems = photos
@@ -73,11 +92,49 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setIsOpen(true);
   };
 
-  const removeFromCart = (photoId: string) => {
-    setItems((prev) => prev.filter((item) => item.photo.id !== photoId));
+  const addRunnerPackToCart = (
+    photos: Photo[],
+    event: EventItem,
+    matchType: 'DORSAL' | 'FACE',
+    matchValue: string
+  ) => {
+    if (photos.length === 0) return;
+    const fixedPrice = event.runnerPackPrice || event.fullAlbumPrice;
+    const minPhotos = event.runnerPackMinPhotos || 2;
+    const normalizedValue = matchValue.trim().replace(/^#+/, '').toUpperCase();
+
+    // Replace items from this event with the exact runner pack snapshot so pricing is clean and unambiguous
+    setItems((prev) => {
+      const otherEvents = prev.filter((item) => item.event.id !== event.id);
+      const packItems = photos.map((photo) => ({ photo, event: toEventSummary(event) }));
+      return [...otherEvents, ...packItems];
+    });
+
+    setRunnerPack({
+      eventId: event.id,
+      eventTitle: event.title,
+      matchType,
+      matchValue: normalizedValue,
+      photoIds: photos.map((p) => p.id),
+      fixedPrice,
+      minPhotos,
+    });
+    setIsOpen(true);
   };
 
-  const clearCart = () => setItems([]);
+  const removeFromCart = (photoId: string) => {
+    setItems((prev) => prev.filter((item) => item.photo.id !== photoId));
+    setRunnerPack((prev) => {
+      if (!prev) return null;
+      if (prev.photoIds.includes(photoId)) return null;
+      return prev;
+    });
+  };
+
+  const clearCart = () => {
+    setItems([]);
+    setRunnerPack(null);
+  };
 
   const isInCart = (photoId: string) => items.some((item) => item.photo.id === photoId);
 
@@ -96,8 +153,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   let total = subtotal - Math.round((subtotal * discountPercent) / 100);
   let isFullAlbumApplied = false;
+  let isRunnerPackApplied = false;
 
-  // Check if Full Album price cap applies per event
+  // Check if Runner Pack ("Todas mis fotos") or Full Album fixed price cap applies per event
   if (items.length > 0) {
     const byEvent = new Map<string, CartItem[]>();
     for (const item of items) {
@@ -107,9 +165,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
 
     let cappedTotal = 0;
-    for (const [, evItems] of byEvent.entries()) {
+    for (const [evId, evItems] of byEvent.entries()) {
       const evSub = evItems.reduce((acc, it) => acc + it.photo.price, 0);
       const evAfterPack = evSub - Math.round((evSub * discountPercent) / 100);
+
+      // 1. Check active Runner Pack ("Todas mis fotos") for this event
+      const matchesRunnerPack =
+        runnerPack &&
+        runnerPack.eventId === evId &&
+        runnerPack.fixedPrice > 0 &&
+        evItems.length >= runnerPack.minPhotos &&
+        runnerPack.photoIds.length === evItems.length &&
+        runnerPack.photoIds.every((id) => evItems.some((it) => it.photo.id === id));
+
+      if (matchesRunnerPack && runnerPack) {
+        const runnerTotal = Math.min(evSub, evAfterPack, runnerPack.fixedPrice);
+        cappedTotal += runnerTotal;
+        isRunnerPackApplied = true;
+        continue;
+      }
+
+      // 2. Fallback: Full Album price cap
       const fullAlbumPrice = evItems[0]?.event.fullAlbumPrice;
       const totalInEvent = evItems[0]?.event.photoCount;
       const hasAllPhotos =
@@ -141,8 +217,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     <CartContext.Provider
       value={{
         items,
+        runnerPack,
         addToCart,
         addFullAlbumToCart,
+        addRunnerPackToCart,
         removeFromCart,
         clearCart,
         isInCart,
@@ -151,6 +229,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         total,
         discountPercent,
         isFullAlbumApplied,
+        isRunnerPackApplied,
         isOpen,
         setIsOpen,
         toggleCart,

@@ -42,12 +42,30 @@ export async function PATCH(
     if (body.fullAlbumPrice !== undefined && Number(body.fullAlbumPrice) > 0) {
       data.fullAlbumPrice = Number(body.fullAlbumPrice);
     }
+    if (body.runnerPackPrice !== undefined) {
+      data.runnerPackPrice =
+        body.runnerPackPrice === null || body.runnerPackPrice === ''
+          ? null
+          : Number(body.runnerPackPrice) > 0
+          ? Number(body.runnerPackPrice)
+          : null;
+    }
+    if (body.runnerPackMinPhotos !== undefined && Number(body.runnerPackMinPhotos) >= 2) {
+      data.runnerPackMinPhotos = Math.floor(Number(body.runnerPackMinPhotos));
+    }
+    if (body.galleryStatus === 'COMING_SOON' || body.galleryStatus === 'READY') {
+      data.galleryStatus = body.galleryStatus;
+      if (body.galleryStatus === 'READY') {
+        data.galleryReadyAt = new Date();
+      }
+    }
 
     const updated = await prisma.event.update({
       where: { id },
       data,
       include: {
         _count: { select: { photos: true, orders: true } },
+        alertSubscriptions: { select: { notifiedAt: true } },
       },
     });
 
@@ -64,6 +82,12 @@ export async function PATCH(
         coverImage: updated.coverImage,
         pricePerPhoto: Number(updated.pricePerPhoto),
         fullAlbumPrice: updated.fullAlbumPrice ? Number(updated.fullAlbumPrice) : null,
+        runnerPackPrice: updated.runnerPackPrice ? Number(updated.runnerPackPrice) : null,
+        runnerPackMinPhotos: updated.runnerPackMinPhotos,
+        galleryStatus: updated.galleryStatus,
+        galleryReadyAt: updated.galleryReadyAt ? updated.galleryReadyAt.toISOString() : null,
+        pendingAlertsCount: updated.alertSubscriptions.filter((a) => !a.notifiedAt).length,
+        notifiedAlertsCount: updated.alertSubscriptions.filter((a) => Boolean(a.notifiedAt)).length,
         isPublished: updated.isPublished,
         photoCount: updated._count.photos,
         ordersCount: updated._count.orders,

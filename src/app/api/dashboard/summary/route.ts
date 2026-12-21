@@ -67,6 +67,8 @@ export async function GET() {
         .filter((d): d is string => Boolean(d)),
       itemsCount: o.items.length,
       gateway: o.gateway,
+      orderType: o.orderType,
+      runnerDorsal: o.runnerDorsal,
       totalAmount: Number(o.totalAmount),
       platformFee: Number(o.platformFee),
       netAmount: Number(o.netAmount),

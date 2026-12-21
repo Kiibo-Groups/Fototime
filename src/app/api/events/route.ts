@@ -47,26 +47,43 @@ export async function GET() {
         _count: {
           select: { photos: true, orders: true },
         },
+        alertSubscriptions: {
+          select: { notifiedAt: true },
+        },
       },
     });
 
-    const formatted = events.map((ev) => ({
-      id: ev.id,
-      slug: ev.slug,
-      title: ev.title,
-      description: ev.description,
-      category: ev.category,
-      date: ev.date.toISOString(),
-      location: ev.location,
-      coverImage: ev.coverImage || DEFAULT_COVERS[ev.category] || DEFAULT_COVERS.OTHER,
-      pricePerPhoto: Number(ev.pricePerPhoto),
-      fullAlbumPrice: ev.fullAlbumPrice ? Number(ev.fullAlbumPrice) : null,
-      fullAlbumDiscountPct: ev.fullAlbumDiscountPct,
-      isPublished: ev.isPublished,
-      photoCount: ev._count.photos,
-      ordersCount: ev._count.orders,
-      createdAt: ev.createdAt.toISOString(),
-    }));
+    const formatted = events.map((ev) => {
+      const pendingAlertsCount = ev.alertSubscriptions.filter((a) => !a.notifiedAt).length;
+      const notifiedAlertsCount = ev.alertSubscriptions.filter((a) => Boolean(a.notifiedAt)).length;
+      return {
+        id: ev.id,
+        slug: ev.slug,
+        title: ev.title,
+        description: ev.description,
+        category: ev.category,
+        date: ev.date.toISOString(),
+        location: ev.location,
+        coverImage: ev.coverImage || DEFAULT_COVERS[ev.category] || DEFAULT_COVERS.OTHER,
+        pricePerPhoto: Number(ev.pricePerPhoto),
+        fullAlbumPrice: ev.fullAlbumPrice ? Number(ev.fullAlbumPrice) : null,
+        runnerPackPrice: ev.runnerPackPrice
+          ? Number(ev.runnerPackPrice)
+          : ev.fullAlbumPrice
+          ? Number(ev.fullAlbumPrice)
+          : null,
+        runnerPackMinPhotos: ev.runnerPackMinPhotos,
+        fullAlbumDiscountPct: ev.fullAlbumDiscountPct,
+        galleryStatus: ev.galleryStatus,
+        galleryReadyAt: ev.galleryReadyAt ? ev.galleryReadyAt.toISOString() : null,
+        pendingAlertsCount,
+        notifiedAlertsCount,
+        isPublished: ev.isPublished,
+        photoCount: ev._count.photos,
+        ordersCount: ev._count.orders,
+        createdAt: ev.createdAt.toISOString(),
+      };
+    });
 
     return NextResponse.json({ events: formatted });
   } catch (error) {
@@ -91,6 +108,9 @@ export async function POST(req: Request) {
       location,
       pricePerPhoto,
       fullAlbumPrice,
+      runnerPackPrice,
+      runnerPackMinPhotos = 2,
+      galleryStatus = 'COMING_SOON',
       coverImage,
       isPublished = true,
     } = body;
@@ -130,6 +150,17 @@ export async function POST(req: Request) {
       : baseSlug;
 
     const parsedAlbumPrice = fullAlbumPrice ? Number(fullAlbumPrice) : Math.round(parsedPrice * 5);
+    const parsedRunnerPackPrice =
+      runnerPackPrice !== undefined && runnerPackPrice !== '' && Number(runnerPackPrice) > 0
+        ? Number(runnerPackPrice)
+        : parsedAlbumPrice > 0
+        ? parsedAlbumPrice
+        : Math.round(parsedPrice * 4);
+    const parsedMinPhotos =
+      Number(runnerPackMinPhotos) >= 2 && Number(runnerPackMinPhotos) <= 20
+        ? Math.floor(Number(runnerPackMinPhotos))
+        : 2;
+    const safeGalleryStatus = galleryStatus === 'READY' ? 'READY' : 'COMING_SOON';
 
     const created = await prisma.event.create({
       data: {
@@ -142,6 +173,10 @@ export async function POST(req: Request) {
         coverImage: coverImage?.trim() || null,
         pricePerPhoto: parsedPrice,
         fullAlbumPrice: parsedAlbumPrice > 0 ? parsedAlbumPrice : null,
+        runnerPackPrice: parsedRunnerPackPrice > 0 ? parsedRunnerPackPrice : null,
+        runnerPackMinPhotos: parsedMinPhotos,
+        galleryStatus: safeGalleryStatus,
+        galleryReadyAt: safeGalleryStatus === 'READY' ? new Date() : null,
         isPublished: Boolean(isPublished),
         photographerId: user.id,
       },
@@ -163,10 +198,16 @@ export async function POST(req: Request) {
           category: created.category,
           date: created.date.toISOString(),
           location: created.location,
-          coverImage: created.coverImage || DEFAULT_COVERS.OTHER,
+          coverImage: created.coverImage || DEFAULT_COVERS[created.category] || DEFAULT_COVERS.OTHER,
           pricePerPhoto: Number(created.pricePerPhoto),
           fullAlbumPrice: created.fullAlbumPrice ? Number(created.fullAlbumPrice) : null,
+          runnerPackPrice: created.runnerPackPrice ? Number(created.runnerPackPrice) : null,
+          runnerPackMinPhotos: created.runnerPackMinPhotos,
           fullAlbumDiscountPct: created.fullAlbumDiscountPct,
+          galleryStatus: created.galleryStatus,
+          galleryReadyAt: created.galleryReadyAt ? created.galleryReadyAt.toISOString() : null,
+          pendingAlertsCount: 0,
+          notifiedAlertsCount: 0,
           isPublished: created.isPublished,
           photoCount: created._count.photos,
           ordersCount: created._count.orders,

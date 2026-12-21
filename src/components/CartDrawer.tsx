@@ -10,6 +10,7 @@ import { X, Trash2, ShoppingBag, ArrowRight, Sparkles, CheckCircle2 } from 'luci
 export default function CartDrawer() {
   const {
     items,
+    runnerPack,
     isOpen,
     setIsOpen,
     removeFromCart,
@@ -19,6 +20,7 @@ export default function CartDrawer() {
     total,
     discountPercent,
     isFullAlbumApplied,
+    isRunnerPackApplied,
     formatCurrency,
   } = useCart();
   const { t } = useTranslation();
@@ -49,24 +51,38 @@ export default function CartDrawer() {
           </button>
         </div>
 
-        {/* Dynamic Pack Promotion Alert */}
-        <div className="mx-4 mt-4 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-          <div className="flex items-center gap-2 font-semibold">
-            <Sparkles className="h-4 w-4 text-amber-400" />
-            <span>{t.cart.discountNotice}</span>
+        {/* Dynamic Pack Promotion Alert / Runner Pack Banner */}
+        {isRunnerPackApplied && runnerPack ? (
+          <div className="mx-4 mt-4 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 text-xs text-emerald-200 space-y-1">
+            <div className="flex items-center gap-2 font-bold text-emerald-300">
+              <Sparkles className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span>
+                Paquete “Todas mis fotos” activo (#{runnerPack.matchValue})
+              </span>
+            </div>
+            <p className="text-[11px] text-gray-300 leading-relaxed">
+              Incluye las <strong>{runnerPack.photoIds.length} fotos</strong> encontradas en este momento en un solo pago fijo ({formatCurrency(total)}). Descarga HD individual y en ZIP.
+            </p>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-[11px]">
-            <div className={`rounded-lg p-1.5 border ${items.length >= 1 ? 'border-amber-500/40 bg-amber-500/20 font-bold text-white' : 'border-white/5 bg-white/5 text-gray-400'}`}>
-              {t.cart.pack1}
+        ) : (
+          <div className="mx-4 mt-4 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+            <div className="flex items-center gap-2 font-semibold">
+              <Sparkles className="h-4 w-4 text-amber-400" />
+              <span>{t.cart.discountNotice}</span>
             </div>
-            <div className={`rounded-lg p-1.5 border ${items.length >= 3 && items.length < 5 ? 'border-emerald-500/50 bg-emerald-500/20 font-bold text-emerald-300' : 'border-white/5 bg-white/5 text-gray-400'}`}>
-              {t.cart.pack2}
-            </div>
-            <div className={`rounded-lg p-1.5 border ${items.length >= 5 ? 'border-emerald-500/50 bg-emerald-500/20 font-bold text-emerald-300' : 'border-white/5 bg-white/5 text-gray-400'}`}>
-              {t.cart.pack3}
+            <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-[11px]">
+              <div className={`rounded-lg p-1.5 border ${items.length >= 1 ? 'border-amber-500/40 bg-amber-500/20 font-bold text-white' : 'border-white/5 bg-white/5 text-gray-400'}`}>
+                {t.cart.pack1}
+              </div>
+              <div className={`rounded-lg p-1.5 border ${items.length >= 3 && items.length < 5 ? 'border-emerald-500/50 bg-emerald-500/20 font-bold text-emerald-300' : 'border-white/5 bg-white/5 text-gray-400'}`}>
+                {t.cart.pack2}
+              </div>
+              <div className={`rounded-lg p-1.5 border ${items.length >= 5 ? 'border-emerald-500/50 bg-emerald-500/20 font-bold text-emerald-300' : 'border-white/5 bg-white/5 text-gray-400'}`}>
+                {t.cart.pack3}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Items List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
@@ -134,7 +150,9 @@ export default function CartDrawer() {
                 <div className="flex justify-between text-emerald-400 font-medium">
                   <span className="flex items-center gap-1">
                     <CheckCircle2 className="h-3.5 w-3.5" />{' '}
-                    {isFullAlbumApplied
+                    {isRunnerPackApplied && runnerPack
+                      ? `Paquete “Todas mis fotos” (#${runnerPack.matchValue}):`
+                      : isFullAlbumApplied
                       ? 'Precio Álbum Completo / Pack:'
                       : `${t.cart.packDiscount} (${discountPercent}%):`}
                   </span>

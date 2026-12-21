@@ -67,6 +67,13 @@ export async function GET(req: Request) {
       fullAlbumPrice: ev.fullAlbumPrice
         ? Number(ev.fullAlbumPrice)
         : Math.round(Number(ev.pricePerPhoto) * 5),
+      runnerPackPrice: ev.runnerPackPrice
+        ? Number(ev.runnerPackPrice)
+        : ev.fullAlbumPrice
+        ? Number(ev.fullAlbumPrice)
+        : Math.round(Number(ev.pricePerPhoto) * 4),
+      runnerPackMinPhotos: ev.runnerPackMinPhotos,
+      galleryStatus: ev.galleryStatus,
       fullAlbumDiscountPercent: ev.fullAlbumDiscountPct,
       tags: [ev.category.toLowerCase(), ev.location.toLowerCase()],
     }));

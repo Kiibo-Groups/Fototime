@@ -58,6 +58,7 @@ export default async function PhotographerStorefrontPage({
         coverImage: ev.coverImage,
         pricePerPhoto: Number(ev.pricePerPhoto),
         photosCount: ev._count.photos,
+        galleryStatus: ev.galleryStatus,
       }))}
     />
   );
