@@ -8,6 +8,9 @@ export interface Photographer {
   bio: string;
   instagram?: string;
   website?: string;
+  watermarkMode?: 'ANTI_AI_SCAN' | 'CLASSIC';
+  watermarkText?: string;
+  watermarkOpacity?: number;
   rating: number;
   totalSales: number;
 }
@@ -25,6 +28,16 @@ export interface Photo {
   height: number;
 }
 
+export interface WatermarkShieldSettings {
+  policy: 'default' | 'force_all' | 'disabled';
+  speedSec: number;
+  blurPx: number;
+  bandPct: number;
+  darkenPct: number;
+  privacyLock: boolean;
+  driftTextEnabled: boolean;
+}
+
 export interface EventItem {
   id: string;
   slug: string;
@@ -35,6 +48,7 @@ export interface EventItem {
   location: string;
   coverImage: string;
   photographer: Photographer;
+  watermarkShield?: WatermarkShieldSettings;
   photoCount: number;
   pricePerPhoto: number;
   fullAlbumPrice: number;

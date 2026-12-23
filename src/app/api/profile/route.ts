@@ -20,6 +20,7 @@ export async function PATCH(req: Request) {
       clabe,
       watermarkText,
       watermarkOpacity,
+      watermarkMode,
       payoutMpAcc,
       payoutStripe,
       activateTrial,
@@ -83,6 +84,10 @@ export async function PATCH(req: Request) {
 
     if (typeof watermarkOpacity === 'number' && !Number.isNaN(watermarkOpacity)) {
       data.watermarkOpacity = Math.min(85, Math.max(10, Math.round(watermarkOpacity)));
+    }
+
+    if (watermarkMode === 'ANTI_AI_SCAN' || watermarkMode === 'CLASSIC') {
+      data.watermarkMode = watermarkMode;
     }
 
     if (typeof payoutMpAcc === 'string') {

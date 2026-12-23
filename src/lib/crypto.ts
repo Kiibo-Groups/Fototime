@@ -1,7 +1,10 @@
 import crypto from 'crypto';
 
 function getEncryptionKey(): Buffer {
-  const raw = process.env.JWT_SECRET || 'fototime-local-dev-secret-change-me';
+  const raw =
+    process.env.SETTINGS_ENCRYPTION_KEY?.trim() ||
+    process.env.JWT_SECRET?.trim() ||
+    'fototime-local-dev-secret-change-me';
   return crypto.createHash('sha256').update(raw).digest();
 }
 
@@ -14,18 +17,35 @@ export function encryptSecret(plainText: string): string {
   return `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
 }
 
-export function decryptSecret(cipherText: string): string {
+export function safeDecryptSecret(
+  cipherText: string
+): { ok: true; value: string } | { ok: false; error: string } {
   const parts = cipherText.split(':');
-  if (parts.length !== 3) return cipherText;
+  if (parts.length !== 3) return { ok: true, value: cipherText };
   const [ivHex, tagHex, dataHex] = parts;
-  const key = getEncryptionKey();
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
-  decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-  const decrypted = Buffer.concat([
-    decipher.update(Buffer.from(dataHex, 'hex')),
-    decipher.final(),
-  ]);
-  return decrypted.toString('utf8');
+  try {
+    const key = getEncryptionKey();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataHex, 'hex')),
+      decipher.final(),
+    ]);
+    return { ok: true, value: decrypted.toString('utf8') };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unable to decrypt secret',
+    };
+  }
+}
+
+export function decryptSecret(cipherText: string): string {
+  const res = safeDecryptSecret(cipherText);
+  if (!res.ok) {
+    throw new Error(res.error);
+  }
+  return res.value;
 }
 
 export function maskSecret(secret: string): string {

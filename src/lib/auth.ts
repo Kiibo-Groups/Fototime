@@ -23,6 +23,7 @@ export const USER_PUBLIC_SELECT = {
   clabe: true,
   watermarkText: true,
   watermarkOpacity: true,
+  watermarkMode: true,
   plan: true,
   trialEndsAt: true,
   payoutMpAcc: true,

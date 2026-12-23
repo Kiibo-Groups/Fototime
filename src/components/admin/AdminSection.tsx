@@ -23,7 +23,9 @@ import {
   BellRing,
   Send,
   MessageSquare,
+  Sliders,
 } from 'lucide-react';
+import AntiAiPhotoShield from '@/components/AntiAiPhotoShield';
 
 export type AdminSectionType =
   | 'kpis'
@@ -128,8 +130,10 @@ interface AdminStorageData {
 
 interface SettingItem {
   value: string;
+  maskedValue?: string;
   isSecret: boolean;
   configured: boolean;
+  needsReentry?: boolean;
   source: string;
 }
 
@@ -166,6 +170,7 @@ export default function AdminSection({ section }: { section: AdminSectionType })
   const [savingConfig, setSavingConfig] = useState(false);
   const [testEmailTo, setTestEmailTo] = useState('');
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
+  const [testingStorage, setTestingStorage] = useState(false);
   const [notifyingEventId, setNotifyingEventId] = useState<string | null>(null);
   const [adminCurrentPw, setAdminCurrentPw] = useState('');
   const [adminNewPw, setAdminNewPw] = useState('');
@@ -208,9 +213,13 @@ export default function AdminSection({ section }: { section: AdminSectionType })
           setSettings(data.settings || {});
           const initialForm: Record<string, string> = {};
           for (const [k, v] of Object.entries(data.settings || {}) as [string, SettingItem][]) {
-            initialForm[k] = v.value;
+            // Keep secret inputs empty so users never accidentally submit masked bullets (••••)
+            initialForm[k] = v.isSecret ? '' : v.value;
           }
           setSettingsForm(initialForm);
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          showToast('error', errData.error || 'No se pudieron cargar las configuraciones.');
         }
       }
     } catch (e) {
@@ -309,7 +318,11 @@ export default function AdminSection({ section }: { section: AdminSectionType })
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error al guardar configuración.');
       await loadData();
-      showToast('success', '¡Configuraciones y API Keys cifradas guardadas en PostgreSQL!');
+      const count = Array.isArray(data.savedKeys) ? data.savedKeys.length : 0;
+      showToast(
+        'success',
+        `¡Configuración guardada y cifrada en PostgreSQL (${count} parámetro${count === 1 ? '' : 's'} actualizado${count === 1 ? '' : 's'})!`
+      );
     } catch (err: unknown) {
       showToast('error', err instanceof Error ? err.message : 'Error al guardar.');
     } finally {
@@ -404,6 +417,47 @@ export default function AdminSection({ section }: { section: AdminSectionType })
     } finally {
       setSendingTestEmail(false);
     }
+  };
+
+  const handleTestStorage = async () => {
+    setTestingStorage(true);
+    try {
+      const res = await fetch('/api/admin/settings/test-storage', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error conectando con DigitalOcean Spaces.');
+      showToast('success', data.message || 'Conexión al bucket verificada.');
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al probar el bucket.');
+    } finally {
+      setTestingStorage(false);
+    }
+  };
+
+  const renderSecretBadge = (key: string) => {
+    const item = settings[key];
+    if (!item) return null;
+    if (item.needsReentry) {
+      return (
+        <span className="rounded-full bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+          ⚠ Reingresar llave
+        </span>
+      );
+    }
+    if (item.configured) {
+      return (
+        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 font-mono">
+          ✓ {item.maskedValue || item.value} ({item.source === 'database' ? 'BD' : '.env'})
+        </span>
+      );
+    }
+    return (
+      <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold text-gray-400">
+        Sin configurar
+      </span>
+    );
   };
 
   const handleAdminNotifyEvent = async (ev: AdminEvent) => {
@@ -992,76 +1046,204 @@ export default function AdminSection({ section }: { section: AdminSectionType })
         <form onSubmit={handleSaveSettings} className="space-y-6">
           <div>
             <h1 className="font-display text-2xl font-bold text-white">
-              API Keys de Pagos, Correo y Comisiones
+              API Keys, Bucket, Escudo Anti-IA y Comisiones
             </h1>
             <p className="text-xs text-gray-400">
-              Todas las llaves secretas se cifran con AES-256-GCM en PostgreSQL antes de guardarse. Si dejas un campo enmascarado (<code className="text-amber-300">••••</code>), conserva el valor actual.
+              Todas las llaves secretas se cifran con AES-256-GCM en PostgreSQL. Deja un campo secreto vacío para conservar la llave actual o pega una nueva para reemplazarla.
             </p>
           </div>
 
+          {Object.values(settings).some((s) => s.needsReentry) && (
+            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-xs text-amber-200">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
+              <div>
+                <p className="font-bold text-amber-300">
+                  Algunas llaves fueron cifradas con un JWT_SECRET distinto (ej. entre local y VPS)
+                </p>
+                <p className="mt-1 text-[11px] text-gray-300">
+                  Asegúrate de usar el mismo <code className="text-amber-300">JWT_SECRET</code> en tu servidor y vuelve a pegar las llaves marcadas con <strong>⚠ Reingresar llave</strong> abajo y presiona Guardar.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {/* Mercado Pago */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
-                <h2 className="text-sm font-bold text-white">Mercado Pago México</h2>
-                <span className="rounded-full bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-bold text-sky-300">
-                  {settings.MERCADOPAGO_ACCESS_TOKEN?.configured ? 'Configurado ✓' : 'Sin token'}
-                </span>
+            {/* Left Column: Mercado Pago + DigitalOcean Spaces */}
+            <div className="space-y-6">
+              {/* Mercado Pago */}
+              <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs">
+                <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                  <h2 className="text-sm font-bold text-white">Mercado Pago México</h2>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      settings.MERCADOPAGO_ACCESS_TOKEN?.configured
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-sky-500/20 text-sky-300'
+                    }`}
+                  >
+                    {settings.MERCADOPAGO_ACCESS_TOKEN?.configured ? 'Configurado ✓' : 'Sin token'}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">Entorno</label>
+                  <select
+                    value={settingsForm.MERCADOPAGO_MODE || 'sandbox'}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, MERCADOPAGO_MODE: e.target.value })}
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                  >
+                    <option value="sandbox">Sandbox (Pruebas)</option>
+                    <option value="production">Producción (Real MXN)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">Public Key</label>
+                  <input
+                    type="text"
+                    placeholder="APP_USR-..."
+                    value={settingsForm.NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY || ''}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                    <label className="text-gray-300 font-semibold">Access Token (Cifrado)</label>
+                    {renderSecretBadge('MERCADOPAGO_ACCESS_TOKEN')}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Pega nuevo Access Token (vacío = conservar actual)"
+                    value={settingsForm.MERCADOPAGO_ACCESS_TOKEN || ''}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, MERCADOPAGO_ACCESS_TOKEN: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                    <label className="text-gray-300 font-semibold">Webhook Secret (Opcional)</label>
+                    {renderSecretBadge('MERCADOPAGO_WEBHOOK_SECRET')}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Pega firma webhook (vacío = conservar actual)"
+                    value={settingsForm.MERCADOPAGO_WEBHOOK_SECRET || ''}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, MERCADOPAGO_WEBHOOK_SECRET: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-gray-300 font-semibold mb-1">Entorno</label>
-                <select
-                  value={settingsForm.MERCADOPAGO_MODE || 'sandbox'}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, MERCADOPAGO_MODE: e.target.value })}
-                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
-                >
-                  <option value="sandbox">Sandbox (Pruebas)</option>
-                  <option value="production">Producción (Real MXN)</option>
-                </select>
-              </div>
+              {/* DigitalOcean Spaces (Bucket S3) */}
+              <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs">
+                <div className="flex items-center justify-between border-b border-white/[0.06] pb-3 gap-2">
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <HardDrive className="h-4 w-4 text-amber-400" /> DigitalOcean Spaces (Bucket S3)
+                  </h2>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      settings.S3_ACCESS_KEY_ID?.configured && settings.S3_SECRET_ACCESS_KEY?.configured
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-red-500/20 text-red-300'
+                    }`}
+                  >
+                    {settings.S3_ACCESS_KEY_ID?.configured && settings.S3_SECRET_ACCESS_KEY?.configured
+                      ? 'Configurado ✓'
+                      : 'Pendiente'}
+                  </span>
+                </div>
 
-              <div>
-                <label className="block text-gray-300 font-semibold mb-1">Public Key</label>
-                <input
-                  type="text"
-                  placeholder="APP_USR-..."
-                  value={settingsForm.NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY || ''}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
-                />
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Endpoint</label>
+                    <input
+                      type="text"
+                      placeholder="https://sfo3.digitaloceanspaces.com"
+                      value={settingsForm.S3_ENDPOINT || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, S3_ENDPOINT: e.target.value })}
+                      className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-300 font-semibold mb-1">Región</label>
+                    <input
+                      type="text"
+                      placeholder="sfo3"
+                      value={settingsForm.S3_REGION || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, S3_REGION: e.target.value })}
+                      className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                    />
+                  </div>
+                </div>
 
-              <div>
-                <label className="block text-gray-300 font-semibold mb-1">Access Token (Cifrado)</label>
-                <input
-                  type="text"
-                  placeholder="APP_USR-..."
-                  value={settingsForm.MERCADOPAGO_ACCESS_TOKEN || ''}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, MERCADOPAGO_ACCESS_TOKEN: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
-                />
-              </div>
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">Nombre del Bucket</label>
+                  <input
+                    type="text"
+                    placeholder="fototime-storage"
+                    value={settingsForm.S3_BUCKET_NAME || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, S3_BUCKET_NAME: e.target.value })}
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-gray-300 font-semibold mb-1">Webhook Secret (Opcional)</label>
-                <input
-                  type="text"
-                  placeholder="Firma webhook"
-                  value={settingsForm.MERCADOPAGO_WEBHOOK_SECRET || ''}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, MERCADOPAGO_WEBHOOK_SECRET: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
-                />
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                    <label className="text-gray-300 font-semibold">Spaces Access Key ID (Cifrado)</label>
+                    {renderSecretBadge('S3_ACCESS_KEY_ID')}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="DO00... (vacío = conservar actual)"
+                    value={settingsForm.S3_ACCESS_KEY_ID || ''}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, S3_ACCESS_KEY_ID: e.target.value })}
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                    <label className="text-gray-300 font-semibold">Spaces Secret Key (Cifrado)</label>
+                    {renderSecretBadge('S3_SECRET_ACCESS_KEY')}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Secret Access Key (vacío = conservar actual)"
+                    value={settingsForm.S3_SECRET_ACCESS_KEY || ''}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, S3_SECRET_ACCESS_KEY: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                  />
+                </div>
+
+                <div className="border-t border-white/[0.06] pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span className="text-[11px] text-gray-400">
+                    Guarda primero si editaste llaves arriba, luego verifica la conexión:
+                  </span>
+                  <button
+                    type="button"
+                    disabled={testingStorage}
+                    onClick={handleTestStorage}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/25 disabled:opacity-50"
+                  >
+                    <HardDrive className="h-3.5 w-3.5" />
+                    <span>{testingStorage ? 'Probando...' : 'Probar Bucket'}</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Stripe, Email & Fees */}
+            {/* Right Column: Fees, Stripe/Resend, WhatsApp */}
             <div className="space-y-6">
               <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs">
                 <h2 className="text-sm font-bold text-white border-b border-white/[0.06] pb-3">
@@ -1106,20 +1288,26 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                   Stripe & Correo Transaccional (Resend)
                 </h2>
                 <div>
-                  <label className="block text-gray-300 font-semibold mb-1">Stripe Secret Key (Cifrado)</label>
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                    <label className="text-gray-300 font-semibold">Stripe Secret Key (Cifrado)</label>
+                    {renderSecretBadge('STRIPE_SECRET_KEY')}
+                  </div>
                   <input
                     type="text"
-                    placeholder="sk_test_..."
+                    placeholder="sk_test_... (vacío = conservar actual)"
                     value={settingsForm.STRIPE_SECRET_KEY || ''}
                     onChange={(e) => setSettingsForm({ ...settingsForm, STRIPE_SECRET_KEY: e.target.value })}
                     className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-gray-300 font-semibold mb-1">Resend API Key (Cifrado)</label>
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                    <label className="text-gray-300 font-semibold">Resend API Key (Cifrado)</label>
+                    {renderSecretBadge('RESEND_API_KEY')}
+                  </div>
                   <input
                     type="text"
-                    placeholder="re_..."
+                    placeholder="re_... (vacío = conservar actual)"
                     value={settingsForm.RESEND_API_KEY || ''}
                     onChange={(e) => setSettingsForm({ ...settingsForm, RESEND_API_KEY: e.target.value })}
                     className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
@@ -1211,10 +1399,13 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                       />
                     </div>
                     <div>
-                      <label className="block text-gray-300 font-semibold mb-1">Access Token (Cifrado)</label>
+                      <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                        <label className="text-gray-300 font-semibold">Access Token (Cifrado)</label>
+                        {renderSecretBadge('WHATSAPP_ACCESS_TOKEN')}
+                      </div>
                       <input
                         type="text"
-                        placeholder="EAA..."
+                        placeholder="EAA... (vacío = conservar actual)"
                         value={settingsForm.WHATSAPP_ACCESS_TOKEN || ''}
                         onChange={(e) =>
                           setSettingsForm({ ...settingsForm, WHATSAPP_ACCESS_TOKEN: e.target.value })
@@ -1240,10 +1431,13 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                 {settingsForm.WHATSAPP_PROVIDER === 'webhook' && (
                   <>
                     <div>
-                      <label className="block text-gray-300 font-semibold mb-1">URL del Webhook (Cifrado)</label>
+                      <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                        <label className="text-gray-300 font-semibold">URL del Webhook (Cifrado)</label>
+                        {renderSecretBadge('WHATSAPP_WEBHOOK_URL')}
+                      </div>
                       <input
                         type="text"
-                        placeholder="https://tu-proveedor.com/send"
+                        placeholder="https://tu-proveedor.com/send (vacío = conservar actual)"
                         value={settingsForm.WHATSAPP_WEBHOOK_URL || ''}
                         onChange={(e) =>
                           setSettingsForm({ ...settingsForm, WHATSAPP_WEBHOOK_URL: e.target.value })
@@ -1252,10 +1446,13 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                       />
                     </div>
                     <div>
-                      <label className="block text-gray-300 font-semibold mb-1">Bearer Token (Opcional, Cifrado)</label>
+                      <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                        <label className="text-gray-300 font-semibold">Bearer Token (Opcional, Cifrado)</label>
+                        {renderSecretBadge('WHATSAPP_ACCESS_TOKEN')}
+                      </div>
                       <input
                         type="text"
-                        placeholder="Token opcional"
+                        placeholder="Token opcional (vacío = conservar actual)"
                         value={settingsForm.WHATSAPP_ACCESS_TOKEN || ''}
                         onChange={(e) =>
                           setSettingsForm({ ...settingsForm, WHATSAPP_ACCESS_TOKEN: e.target.value })
@@ -1265,6 +1462,219 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                     </div>
                   </>
                 )}
+              </div>
+            </div>
+          </div>
+
+          {/* Global Anti-AI Watermark Sweep Configurator */}
+          <div className="rounded-2xl border border-amber-400/25 bg-[#11131a] p-5 space-y-5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Sliders className="h-4 w-4 text-amber-400" />
+                  Escudo Anti-IA: Configuración Global del Barrido de Marca de Agua
+                </h2>
+                <p className="text-[11px] text-gray-400 mt-0.5">
+                  Ajusta en tiempo real la velocidad, intensidad del desenfoque y tamaño de la franja nítida para todas las galerías de Fototime MX.
+                </p>
+              </div>
+              <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                {(settingsForm.WATERMARK_SCAN_POLICY || 'default') === 'force_all'
+                  ? 'Forzado en todo el sitio'
+                  : (settingsForm.WATERMARK_SCAN_POLICY || 'default') === 'disabled'
+                  ? 'Desactivado global'
+                  : 'Activo por defecto'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">Política Global del Escudo</label>
+                  <select
+                    value={settingsForm.WATERMARK_SCAN_POLICY || 'default'}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, WATERMARK_SCAN_POLICY: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white"
+                  >
+                    <option value="default">Activo por defecto (fotógrafo puede cambiar a Clásico)</option>
+                    <option value="force_all">Forzar Escáner Anti-IA en TODAS las galerías</option>
+                    <option value="disabled">Desactivar barrido global (solo marca de agua clásica)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <div className="flex justify-between font-semibold text-gray-300 mb-1">
+                    <span>Velocidad del barrido (ciclo completo)</span>
+                    <span className="text-amber-400 font-mono">
+                      {Number(settingsForm.WATERMARK_SCAN_SPEED_SEC || 5.4).toFixed(1)} s
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="2"
+                    max="10"
+                    step="0.2"
+                    value={settingsForm.WATERMARK_SCAN_SPEED_SEC || '5.4'}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, WATERMARK_SCAN_SPEED_SEC: e.target.value })
+                    }
+                    className="w-full accent-amber-400"
+                  />
+                  <div className="flex justify-between text-[10px] text-gray-500">
+                    <span>Rápido (2s)</span>
+                    <span>Equilibrado (5.4s)</span>
+                    <span>Suave (10s)</span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between font-semibold text-gray-300 mb-1">
+                    <span>Intensidad del desenfoque (Blur Anti-IA)</span>
+                    <span className="text-amber-400 font-mono">
+                      {settingsForm.WATERMARK_BLUR_PX || '20'} px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="10"
+                    max="30"
+                    step="1"
+                    value={settingsForm.WATERMARK_BLUR_PX || '20'}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, WATERMARK_BLUR_PX: e.target.value })
+                    }
+                    className="w-full accent-amber-400"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex justify-between font-semibold text-gray-300 mb-1">
+                    <span>Alto de la franja nítida visible</span>
+                    <span className="text-amber-400 font-mono">
+                      {settingsForm.WATERMARK_BAND_PCT || '27'}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="16"
+                    max="40"
+                    step="1"
+                    value={settingsForm.WATERMARK_BAND_PCT || '27'}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, WATERMARK_BAND_PCT: e.target.value })
+                    }
+                    className="w-full accent-amber-400"
+                  />
+                  <div className="flex justify-between text-[10px] text-gray-500">
+                    <span>Más estricto (16%)</span>
+                    <span>Recomendado (27%)</span>
+                    <span>Más abierto (40%)</span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between font-semibold text-gray-300 mb-1">
+                    <span>Brillo de la zona desenfocada</span>
+                    <span className="text-amber-400 font-mono">
+                      {settingsForm.WATERMARK_DARKEN_PCT || '72'}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="50"
+                    max="100"
+                    step="2"
+                    value={settingsForm.WATERMARK_DARKEN_PCT || '72'}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, WATERMARK_DARKEN_PCT: e.target.value })
+                    }
+                    className="w-full accent-amber-400"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <label className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-black/30 p-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={(settingsForm.WATERMARK_PRIVACY_LOCK || 'true') !== 'false'}
+                      onChange={(e) =>
+                        setSettingsForm({
+                          ...settingsForm,
+                          WATERMARK_PRIVACY_LOCK: e.target.checked ? 'true' : 'false',
+                        })
+                      }
+                      className="h-4 w-4 accent-amber-400"
+                    />
+                    <span className="text-[11px] font-semibold text-gray-200">
+                      Difuminar 100% al perder foco / PrintScreen
+                    </span>
+                  </label>
+
+                  <label className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-black/30 p-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={(settingsForm.WATERMARK_DRIFT_TEXT_ENABLED || 'true') !== 'false'}
+                      onChange={(e) =>
+                        setSettingsForm({
+                          ...settingsForm,
+                          WATERMARK_DRIFT_TEXT_ENABLED: e.target.checked ? 'true' : 'false',
+                        })
+                      }
+                      className="h-4 w-4 accent-amber-400"
+                    />
+                    <span className="text-[11px] font-semibold text-gray-200">
+                      Sello diagonal flotante en movimiento
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Live SuperAdmin Watermark Sweep Preview */}
+              <div className="flex flex-col justify-between space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                    Vista Previa en Vivo
+                  </span>
+                  <span className="text-[11px] text-amber-300 font-mono">
+                    {Number(settingsForm.WATERMARK_SCAN_SPEED_SEC || 5.4).toFixed(1)}s ·{' '}
+                    {settingsForm.WATERMARK_BLUR_PX || '20'}px ·{' '}
+                    {settingsForm.WATERMARK_BAND_PCT || '27'}%
+                  </span>
+                </div>
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-white/[0.1] bg-black">
+                  <AntiAiPhotoShield
+                    src="https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=900&auto=format&fit=crop&q=80"
+                    alt="Vista previa escudo Anti-IA"
+                    seedId="superadmin-shield-preview"
+                    mode={
+                      (settingsForm.WATERMARK_SCAN_POLICY || 'default') === 'disabled'
+                        ? 'CLASSIC'
+                        : 'ANTI_AI_SCAN'
+                    }
+                    watermarkText="FOTOTIME MX"
+                    watermarkOpacity={35}
+                    shieldConfig={{
+                      policy:
+                        settingsForm.WATERMARK_SCAN_POLICY === 'force_all' ||
+                        settingsForm.WATERMARK_SCAN_POLICY === 'disabled'
+                          ? settingsForm.WATERMARK_SCAN_POLICY
+                          : 'default',
+                      speedSec: Number(settingsForm.WATERMARK_SCAN_SPEED_SEC || 5.4),
+                      blurPx: Number(settingsForm.WATERMARK_BLUR_PX || 20),
+                      bandPct: Number(settingsForm.WATERMARK_BAND_PCT || 27),
+                      darkenPct: Number(settingsForm.WATERMARK_DARKEN_PCT || 72),
+                      privacyLock: (settingsForm.WATERMARK_PRIVACY_LOCK || 'true') !== 'false',
+                      driftTextEnabled:
+                        (settingsForm.WATERMARK_DRIFT_TEXT_ENABLED || 'true') !== 'false',
+                    }}
+                    variant="card"
+                  />
+                </div>
+                <p className="text-[11px] text-gray-400">
+                  Mueve los controles de la izquierda para calibrar el barrido en tiempo real y luego presiona <strong>Guardar Configuración Global</strong>.
+                </p>
               </div>
             </div>
           </div>

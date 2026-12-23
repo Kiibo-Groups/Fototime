@@ -7,25 +7,30 @@ import {
   ListObjectsV2CommandOutput,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { getStorageSettings } from '@/lib/settings';
 
-function getStorageConfig() {
-  const endpoint = process.env.S3_ENDPOINT?.trim();
-  const region = process.env.S3_REGION?.trim() || 'us-east-1';
-  const accessKeyId = process.env.S3_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY?.trim();
-  const bucket = process.env.S3_BUCKET_NAME?.trim();
+interface StorageConfig {
+  endpoint: string;
+  region: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+}
 
-  if (!endpoint || !accessKeyId || !secretAccessKey || !bucket) {
+async function getStorageConfig(): Promise<StorageConfig> {
+  const cfg = await getStorageSettings();
+
+  if (!cfg.endpoint || !cfg.accessKeyId || !cfg.secretAccessKey || !cfg.bucket) {
     throw new Error(
-      'Faltan variables de DigitalOcean Spaces (S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET_NAME) en .env'
+      'Faltan credenciales de DigitalOcean Spaces (Endpoint, Bucket, Access Key o Secret Key). Configúralas en SuperAdmin (/portal-control-ft/configuracion) o en .env'
     );
   }
 
-  return { endpoint, region, accessKeyId, secretAccessKey, bucket };
+  return cfg;
 }
 
-function createS3Client() {
-  const cfg = getStorageConfig();
+async function createS3Client() {
+  const cfg = await getStorageConfig();
   const client = new S3Client({
     endpoint: cfg.endpoint,
     region: cfg.region,
@@ -41,14 +46,36 @@ function createS3Client() {
 /**
  * Builds the public HTTPS URL for a public object stored in DigitalOcean Spaces.
  */
-export function buildPublicSpaceUrl(key: string): string {
-  const { endpoint, bucket } = getStorageConfig();
-  const cleanEndpoint = endpoint.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-  // If endpoint already starts with bucket name, don't duplicate it
-  if (cleanEndpoint.startsWith(`${bucket}.`)) {
+export function buildPublicSpaceUrl(key: string, cfg: Pick<StorageConfig, 'endpoint' | 'bucket'>): string {
+  const cleanEndpoint = cfg.endpoint.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  if (cleanEndpoint.startsWith(`${cfg.bucket}.`)) {
     return `https://${cleanEndpoint}/${key}`;
   }
-  return `https://${bucket}.${cleanEndpoint}/${key}`;
+  return `https://${cfg.bucket}.${cleanEndpoint}/${key}`;
+}
+
+/**
+ * Verifies current DigitalOcean Spaces connectivity.
+ */
+export async function testStorageConnection(): Promise<{
+  bucket: string;
+  endpoint: string;
+  region: string;
+  sampleObjects: number;
+}> {
+  const { client, cfg } = await createS3Client();
+  const res = await client.send(
+    new ListObjectsV2Command({
+      Bucket: cfg.bucket,
+      MaxKeys: 5,
+    })
+  );
+  return {
+    bucket: cfg.bucket,
+    endpoint: cfg.endpoint,
+    region: cfg.region,
+    sampleObjects: res.KeyCount || 0,
+  };
 }
 
 /**
@@ -60,7 +87,7 @@ export async function uploadPrivateOriginal(
   buffer: Buffer,
   contentType: string
 ): Promise<string> {
-  const { client, cfg } = createS3Client();
+  const { client, cfg } = await createS3Client();
   await client.send(
     new PutObjectCommand({
       Bucket: cfg.bucket,
@@ -83,7 +110,7 @@ export async function uploadPublicPreview(
   buffer: Buffer,
   contentType = 'image/webp'
 ): Promise<string> {
-  const { client, cfg } = createS3Client();
+  const { client, cfg } = await createS3Client();
   await client.send(
     new PutObjectCommand({
       Bucket: cfg.bucket,
@@ -94,7 +121,7 @@ export async function uploadPublicPreview(
       CacheControl: 'public, max-age=31536000, immutable',
     })
   );
-  return buildPublicSpaceUrl(key);
+  return buildPublicSpaceUrl(key, cfg);
 }
 
 /**
@@ -105,7 +132,7 @@ export async function getSignedDownloadUrl(
   downloadFilename?: string,
   expiresInSeconds = 3600
 ): Promise<string> {
-  const { client, cfg } = createS3Client();
+  const { client, cfg } = await createS3Client();
   const command = new GetObjectCommand({
     Bucket: cfg.bucket,
     Key: key,
@@ -120,7 +147,7 @@ export async function getSignedDownloadUrl(
  * Downloads a private object from DigitalOcean Spaces into a Node Buffer (for ZIP bundling).
  */
 export async function getPrivateObjectBuffer(key: string): Promise<Buffer> {
-  const { client, cfg } = createS3Client();
+  const { client, cfg } = await createS3Client();
   const res = await client.send(
     new GetObjectCommand({
       Bucket: cfg.bucket,
@@ -138,7 +165,7 @@ export async function getPrivateObjectBuffer(key: string): Promise<Buffer> {
  * Deletes an object from DigitalOcean Spaces given its key or full URL.
  */
 export async function deleteStorageObject(keyOrUrl: string): Promise<void> {
-  const { client, cfg } = createS3Client();
+  const { client, cfg } = await createS3Client();
   let key = keyOrUrl;
   if (keyOrUrl.startsWith('http://') || keyOrUrl.startsWith('https://')) {
     try {
@@ -161,7 +188,7 @@ export async function deleteStorageObject(keyOrUrl: string): Promise<void> {
  * Sums total object count and bytes stored in DigitalOcean Spaces under a given key prefix.
  */
 export async function getPrefixStorageStats(prefix: string): Promise<{ count: number; bytes: number }> {
-  const { client, cfg } = createS3Client();
+  const { client, cfg } = await createS3Client();
   let count = 0;
   let bytes = 0;
   let continuationToken: string | undefined = undefined;

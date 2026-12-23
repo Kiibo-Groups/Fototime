@@ -16,6 +16,7 @@ export interface AuthUser {
   clabe?: string | null;
   watermarkText?: string;
   watermarkOpacity?: number;
+  watermarkMode?: 'ANTI_AI_SCAN' | 'CLASSIC';
   plan?: 'STARTER' | 'PRO' | 'AGENCY';
   trialEndsAt?: string | null;
   payoutMpAcc?: string | null;

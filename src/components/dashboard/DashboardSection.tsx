@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/i18n/LanguageContext';
+import AntiAiPhotoShield from '@/components/AntiAiPhotoShield';
 
 export type DashboardSectionType =
   | 'resumen'
@@ -195,6 +196,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
   // Watermark
   const [watermarkText, setWatermarkText] = useState('FOTOTIME • PREVIEW');
   const [watermarkOpacity, setWatermarkOpacity] = useState(35);
+  const [watermarkMode, setWatermarkMode] = useState<'ANTI_AI_SCAN' | 'CLASSIC'>('ANTI_AI_SCAN');
   const [savingBrand, setSavingBrand] = useState(false);
 
   // Create event modal
@@ -283,6 +285,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
       setMpCollectorId(user.payoutMpAcc || '');
       setWatermarkText(user.watermarkText || 'FOTOTIME • PREVIEW');
       if (typeof user.watermarkOpacity === 'number') setWatermarkOpacity(user.watermarkOpacity);
+      setWatermarkMode(user.watermarkMode === 'CLASSIC' ? 'CLASSIC' : 'ANTI_AI_SCAN');
       loadDashboardData();
     }
   }, [user, loadDashboardData]);
@@ -468,7 +471,7 @@ export default function DashboardSection({ section }: { section: DashboardSectio
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ watermarkText, watermarkOpacity }),
+        body: JSON.stringify({ watermarkText, watermarkOpacity, watermarkMode }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error al guardar marca.');
@@ -1801,9 +1804,54 @@ export default function DashboardSection({ section }: { section: DashboardSectio
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4">
+              {/* Protection Mode Selector */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-300 mb-2">
+                  Nivel de Protección en Galerías Públicas
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setWatermarkMode('ANTI_AI_SCAN')}
+                    className={`rounded-xl border p-3 text-left transition ${
+                      watermarkMode === 'ANTI_AI_SCAN'
+                        ? 'border-amber-400 bg-amber-400/15'
+                        : 'border-white/[0.08] bg-black/30 hover:border-white/[0.18]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                        <Shield className="h-3.5 w-3.5 text-amber-400" /> Escáner Anti-IA
+                      </span>
+                      <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-black">
+                        RECOMENDADO
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-gray-300 leading-relaxed">
+                      Desenfoque fuerte con franja nítida en movimiento continuo + bloqueo en capturas. Imposible de limpiar con IA.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setWatermarkMode('CLASSIC')}
+                    className={`rounded-xl border p-3 text-left transition ${
+                      watermarkMode === 'CLASSIC'
+                        ? 'border-amber-400 bg-amber-400/15'
+                        : 'border-white/[0.08] bg-black/30 hover:border-white/[0.18]'
+                    }`}
+                  >
+                    <span className="text-xs font-bold text-white block">Marca de agua clásica</span>
+                    <p className="mt-1.5 text-[11px] text-gray-400 leading-relaxed">
+                      Muestra la foto completa con tu marca de agua diagonal tradicional (sin barrido de desenfoque).
+                    </p>
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-gray-300 mb-1">
-                  Texto de la Marca de Agua Central
+                  Texto de tu Marca de Agua
                 </label>
                 <input
                   type="text"
@@ -1828,8 +1876,10 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                 />
               </div>
 
-              <div className="rounded-xl bg-white/[0.03] p-3 text-[11px] text-gray-400">
-                💡 Esta configuración se guarda en PostgreSQL y se quema en cada vista previa WebP al subir fotos.
+              <div className="rounded-xl bg-white/[0.03] p-3 text-[11px] text-gray-400 space-y-1">
+                <p>
+                  🛡️ <strong className="text-gray-200">Doble protección real:</strong> el archivo WebP en DigitalOcean Spaces lleva tu sello diagonal quemado en píxeles, y en pantalla se activa el escudo dinámico seleccionado.
+                </p>
               </div>
 
               <button
@@ -1842,26 +1892,28 @@ export default function DashboardSection({ section }: { section: DashboardSectio
             </div>
 
             <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                Vista Previa en Vivo
-              </h2>
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-black">
-                <Image
-                  src="https://images.unsplash.com/photo-1452626038306-9aae5e071dd3?w=800&auto=format&fit=crop&q=80"
-                  alt="Preview"
-                  fill
-                  className="object-cover"
-                />
-                <div
-                  className="absolute inset-0 flex items-center justify-center select-none"
-                  style={{ opacity: watermarkOpacity / 100 }}
-                >
-                  <div className="rounded-2xl border-2 border-white/50 bg-black/60 px-6 py-3 text-center">
-                    <p className="font-black text-white text-base tracking-widest">{watermarkText}</p>
-                    <p className="text-[10px] text-amber-300 font-bold uppercase">Muestra Digital Protegida</p>
-                  </div>
-                </div>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                  Vista Previa en Vivo
+                </h2>
+                <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                  {watermarkMode === 'ANTI_AI_SCAN' ? 'Escáner Anti-IA activo' : 'Modo Clásico'}
+                </span>
               </div>
+              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-black border border-white/[0.08]">
+                <AntiAiPhotoShield
+                  src="https://images.unsplash.com/photo-1452626038306-9aae5e071dd3?w=900&auto=format&fit=crop&q=80"
+                  alt="Preview Anti-IA"
+                  seedId="brand-live-preview"
+                  mode={watermarkMode}
+                  watermarkText={watermarkText}
+                  watermarkOpacity={watermarkOpacity}
+                  variant="card"
+                />
+              </div>
+              <p className="mt-2.5 text-[11px] text-gray-400">
+                Así verán tus compradores las fotos en la galería y al ampliarlas en el Lightbox (tanto en iPhone como en computadora).
+              </p>
             </div>
           </div>
         </div>

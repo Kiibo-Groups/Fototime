@@ -55,6 +55,7 @@ model User {
   clabe            String?
   watermarkText    String        @default("FOTOTIME • PREVIEW")
   watermarkOpacity Int           @default(35)
+  watermarkMode    String        @default("ANTI_AI_SCAN") // 'ANTI_AI_SCAN' | 'CLASSIC'
   plan             PlanTier      @default(STARTER)
   trialEndsAt      DateTime?
   payoutMpAcc      String?       // Mercado Pago Collector ID

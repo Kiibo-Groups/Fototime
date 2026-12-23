@@ -109,3 +109,107 @@ body {
   -webkit-touch-callout: none;
   pointer-events: none;
 }
+
+/* Anti-AI dynamic stepped reveal scanner (60fps GPU clip-path, 12-vertex stepped polygon with CSS var --scan-band) */
+@keyframes antiAiStepScan {
+  0% {
+    -webkit-clip-path: polygon(
+      0% 2%, 33% 2%, 33% 7%, 67% 7%, 67% 0%, 100% 0%,
+      100% var(--scan-band, 27%), 67% var(--scan-band, 27%),
+      67% calc(7% + var(--scan-band, 27%)), 33% calc(7% + var(--scan-band, 27%)),
+      33% calc(2% + var(--scan-band, 27%)), 0% calc(2% + var(--scan-band, 27%))
+    );
+    clip-path: polygon(
+      0% 2%, 33% 2%, 33% 7%, 67% 7%, 67% 0%, 100% 0%,
+      100% var(--scan-band, 27%), 67% var(--scan-band, 27%),
+      67% calc(7% + var(--scan-band, 27%)), 33% calc(7% + var(--scan-band, 27%)),
+      33% calc(2% + var(--scan-band, 27%)), 0% calc(2% + var(--scan-band, 27%))
+    );
+  }
+  25% {
+    -webkit-clip-path: polygon(
+      0% calc(50% - var(--scan-band, 27%) / 2), 33% calc(50% - var(--scan-band, 27%) / 2),
+      33% calc(45% - var(--scan-band, 27%) / 2), 67% calc(45% - var(--scan-band, 27%) / 2),
+      67% calc(55% - var(--scan-band, 27%) / 2), 100% calc(55% - var(--scan-band, 27%) / 2),
+      100% calc(55% + var(--scan-band, 27%) / 2), 67% calc(55% + var(--scan-band, 27%) / 2),
+      67% calc(45% + var(--scan-band, 27%) / 2), 33% calc(45% + var(--scan-band, 27%) / 2),
+      33% calc(50% + var(--scan-band, 27%) / 2), 0% calc(50% + var(--scan-band, 27%) / 2)
+    );
+    clip-path: polygon(
+      0% calc(50% - var(--scan-band, 27%) / 2), 33% calc(50% - var(--scan-band, 27%) / 2),
+      33% calc(45% - var(--scan-band, 27%) / 2), 67% calc(45% - var(--scan-band, 27%) / 2),
+      67% calc(55% - var(--scan-band, 27%) / 2), 100% calc(55% - var(--scan-band, 27%) / 2),
+      100% calc(55% + var(--scan-band, 27%) / 2), 67% calc(55% + var(--scan-band, 27%) / 2),
+      67% calc(45% + var(--scan-band, 27%) / 2), 33% calc(45% + var(--scan-band, 27%) / 2),
+      33% calc(50% + var(--scan-band, 27%) / 2), 0% calc(50% + var(--scan-band, 27%) / 2)
+    );
+  }
+  50% {
+    -webkit-clip-path: polygon(
+      0% calc(97% - var(--scan-band, 27%)), 33% calc(97% - var(--scan-band, 27%)),
+      33% calc(92% - var(--scan-band, 27%)), 67% calc(92% - var(--scan-band, 27%)),
+      67% calc(100% - var(--scan-band, 27%)), 100% calc(100% - var(--scan-band, 27%)),
+      100% 100%, 67% 100%, 67% 92%, 33% 92%, 33% 97%, 0% 97%
+    );
+    clip-path: polygon(
+      0% calc(97% - var(--scan-band, 27%)), 33% calc(97% - var(--scan-band, 27%)),
+      33% calc(92% - var(--scan-band, 27%)), 67% calc(92% - var(--scan-band, 27%)),
+      67% calc(100% - var(--scan-band, 27%)), 100% calc(100% - var(--scan-band, 27%)),
+      100% 100%, 67% 100%, 67% 92%, 33% 92%, 33% 97%, 0% 97%
+    );
+  }
+  75% {
+    -webkit-clip-path: polygon(
+      0% calc(48% - var(--scan-band, 27%) / 2), 33% calc(48% - var(--scan-band, 27%) / 2),
+      33% calc(54% - var(--scan-band, 27%) / 2), 67% calc(54% - var(--scan-band, 27%) / 2),
+      67% calc(42% - var(--scan-band, 27%) / 2), 100% calc(42% - var(--scan-band, 27%) / 2),
+      100% calc(42% + var(--scan-band, 27%) / 2), 67% calc(42% + var(--scan-band, 27%) / 2),
+      67% calc(54% + var(--scan-band, 27%) / 2), 33% calc(54% + var(--scan-band, 27%) / 2),
+      33% calc(48% + var(--scan-band, 27%) / 2), 0% calc(48% + var(--scan-band, 27%) / 2)
+    );
+    clip-path: polygon(
+      0% calc(48% - var(--scan-band, 27%) / 2), 33% calc(48% - var(--scan-band, 27%) / 2),
+      33% calc(54% - var(--scan-band, 27%) / 2), 67% calc(54% - var(--scan-band, 27%) / 2),
+      67% calc(42% - var(--scan-band, 27%) / 2), 100% calc(42% - var(--scan-band, 27%) / 2),
+      100% calc(42% + var(--scan-band, 27%) / 2), 67% calc(42% + var(--scan-band, 27%) / 2),
+      67% calc(54% + var(--scan-band, 27%) / 2), 33% calc(54% + var(--scan-band, 27%) / 2),
+      33% calc(48% + var(--scan-band, 27%) / 2), 0% calc(48% + var(--scan-band, 27%) / 2)
+    );
+  }
+  100% {
+    -webkit-clip-path: polygon(
+      0% 2%, 33% 2%, 33% 7%, 67% 7%, 67% 0%, 100% 0%,
+      100% var(--scan-band, 27%), 67% var(--scan-band, 27%),
+      67% calc(7% + var(--scan-band, 27%)), 33% calc(7% + var(--scan-band, 27%)),
+      33% calc(2% + var(--scan-band, 27%)), 0% calc(2% + var(--scan-band, 27%))
+    );
+    clip-path: polygon(
+      0% 2%, 33% 2%, 33% 7%, 67% 7%, 67% 0%, 100% 0%,
+      100% var(--scan-band, 27%), 67% var(--scan-band, 27%),
+      67% calc(7% + var(--scan-band, 27%)), 33% calc(7% + var(--scan-band, 27%)),
+      33% calc(2% + var(--scan-band, 27%)), 0% calc(2% + var(--scan-band, 27%))
+    );
+  }
+}
+
+@keyframes antiAiWatermarkDrift {
+  0% {
+    transform: translate3d(-6%, -4%, 0) rotate(-24deg) scale(1.35);
+  }
+  50% {
+    transform: translate3d(6%, 4%, 0) rotate(-24deg) scale(1.35);
+  }
+  100% {
+    transform: translate3d(-6%, -4%, 0) rotate(-24deg) scale(1.35);
+  }
+}
+
+.anti-ai-sharp-layer {
+  animation: antiAiStepScan 5.4s ease-in-out infinite;
+  will-change: clip-path;
+}
+
+.anti-ai-watermark-drift {
+  animation: antiAiWatermarkDrift 9s ease-in-out infinite;
+  will-change: transform;
+}

@@ -5,6 +5,7 @@ import { Photo, EventItem } from '@/lib/types';
 import { useCart } from '@/context/CartContext';
 import { useTranslation } from '@/i18n/LanguageContext';
 import { X, ChevronLeft, ChevronRight, Check, Plus, Hash, Clock, ShieldCheck } from 'lucide-react';
+import AntiAiPhotoShield from '@/components/AntiAiPhotoShield';
 
 interface LightboxModalProps {
   photo: Photo | null;
@@ -122,36 +123,16 @@ export default function LightboxModal({
 
         <div className="relative max-h-full max-w-full select-none">
           <div className="relative overflow-hidden rounded-xl border border-white/[0.08] shadow-2xl">
-            <img
+            <AntiAiPhotoShield
               src={photo.url}
-              alt="Preview"
-              className="max-h-[68dvh] sm:max-h-[75dvh] w-auto max-w-full object-contain pointer-events-none select-none"
-              draggable={false}
+              alt={`Foto ${photo.dorsal ? `Dorsal #${photo.dorsal}` : photo.id}`}
+              seedId={photo.id}
+              mode={event.photographer.watermarkMode || 'ANTI_AI_SCAN'}
+              watermarkText={event.photographer.watermarkText || 'FOTOTIME • PREVIEW'}
+              watermarkOpacity={event.photographer.watermarkOpacity ?? 35}
+              shieldConfig={event.watermarkShield}
+              variant="lightbox"
             />
-
-            {/* Dynamic Watermark Pattern */}
-            <div className="watermark-overlay absolute inset-0 flex items-center justify-center overflow-hidden">
-              <div className="absolute inset-0 flex rotate-[-25deg] scale-150 flex-wrap items-center justify-center gap-12 sm:gap-16 opacity-30 mix-blend-overlay">
-                {Array.from({ length: 18 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="flex flex-col items-center justify-center font-black tracking-widest text-white text-xs sm:text-base select-none"
-                  >
-                    <span>FOTOTIME</span>
-                    <span className="text-[10px] sm:text-xs font-bold text-amber-300">PREVIEW</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="relative flex flex-col items-center justify-center rounded-2xl border border-white/20 bg-black/40 px-4 py-2 sm:px-6 sm:py-3 backdrop-blur-sm shadow-2xl">
-                <span className="font-extrabold tracking-widest text-white text-base sm:text-xl">
-                  FOTO<span className="text-amber-400">TIME</span>
-                </span>
-                <span className="text-[9px] sm:text-xs uppercase font-bold tracking-wider text-amber-300">
-                  WATERMARK PROTECTED
-                </span>
-              </div>
-            </div>
           </div>
         </div>
       </div>

@@ -1,5 +1,15 @@
 import { prisma } from '@/lib/db';
-import { decryptSecret } from '@/lib/crypto';
+import { safeDecryptSecret } from '@/lib/crypto';
+
+export interface WatermarkShieldConfig {
+  policy: 'default' | 'force_all' | 'disabled';
+  speedSec: number;
+  blurPx: number;
+  bandPct: number;
+  darkenPct: number;
+  privacyLock: boolean;
+  driftTextEnabled: boolean;
+}
 
 export async function getSystemSetting(key: string): Promise<string | null> {
   try {
@@ -7,7 +17,9 @@ export async function getSystemSetting(key: string): Promise<string | null> {
       where: { key },
     });
     if (!row || !row.value) return null;
-    return row.isSecret ? decryptSecret(row.value) : row.value;
+    if (!row.isSecret) return row.value;
+    const dec = safeDecryptSecret(row.value);
+    return dec.ok ? dec.value : null;
   } catch {
     return null;
   }
@@ -85,5 +97,55 @@ export async function getWhatsAppConfig() {
     templateName: templateName || 'fototime_galeria_lista',
     webhookUrl: resolvedWebhook,
     enabled,
+  };
+}
+
+export async function getStorageSettings() {
+  const [dbEndpoint, dbRegion, dbBucket, dbAccessKey, dbSecretKey] = await Promise.all([
+    getSystemSetting('S3_ENDPOINT'),
+    getSystemSetting('S3_REGION'),
+    getSystemSetting('S3_BUCKET_NAME'),
+    getSystemSetting('S3_ACCESS_KEY_ID'),
+    getSystemSetting('S3_SECRET_ACCESS_KEY'),
+  ]);
+
+  return {
+    endpoint: (dbEndpoint || process.env.S3_ENDPOINT || '').trim(),
+    region: (dbRegion || process.env.S3_REGION || 'sfo3').trim(),
+    bucket: (dbBucket || process.env.S3_BUCKET_NAME || '').trim(),
+    accessKeyId: (dbAccessKey || process.env.S3_ACCESS_KEY_ID || '').trim(),
+    secretAccessKey: (dbSecretKey || process.env.S3_SECRET_ACCESS_KEY || '').trim(),
+  };
+}
+
+function clampNum(raw: string | null, fallback: number, min: number, max: number): number {
+  if (!raw) return fallback;
+  const n = Number(raw);
+  if (Number.isNaN(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+export async function getWatermarkShieldConfig(): Promise<WatermarkShieldConfig> {
+  const [policy, speed, blur, band, darken, privacyLock, driftText] = await Promise.all([
+    getSystemSetting('WATERMARK_SCAN_POLICY'),
+    getSystemSetting('WATERMARK_SCAN_SPEED_SEC'),
+    getSystemSetting('WATERMARK_BLUR_PX'),
+    getSystemSetting('WATERMARK_BAND_PCT'),
+    getSystemSetting('WATERMARK_DARKEN_PCT'),
+    getSystemSetting('WATERMARK_PRIVACY_LOCK'),
+    getSystemSetting('WATERMARK_DRIFT_TEXT_ENABLED'),
+  ]);
+
+  const safePolicy: WatermarkShieldConfig['policy'] =
+    policy === 'force_all' || policy === 'disabled' ? policy : 'default';
+
+  return {
+    policy: safePolicy,
+    speedSec: clampNum(speed, 5.4, 2.0, 12.0),
+    blurPx: Math.round(clampNum(blur, 20, 8, 32)),
+    bandPct: Math.round(clampNum(band, 27, 15, 42)),
+    darkenPct: Math.round(clampNum(darken, 72, 45, 100)),
+    privacyLock: privacyLock !== 'false',
+    driftTextEnabled: driftText !== 'false',
   };
 }

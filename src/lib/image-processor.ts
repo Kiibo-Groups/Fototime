@@ -32,33 +32,28 @@ function buildWatermarkSvg(
   const centerTitleSize = Math.max(22, Math.round(width * 0.032));
   const centerSubSize = Math.max(11, Math.round(width * 0.014));
 
-  // Build tiled diagonal grid across the image
+  // Build dense repeating diagonal watermark grid (no giant opaque box over faces)
   const cols = 4;
-  const rows = 4;
+  const rows = 5;
   const tiles: string[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const x = Math.round(((c + 0.5) / cols) * width);
+      const offsetX = r % 2 === 1 ? width * 0.1 : 0;
+      const x = Math.round(((c + 0.5) / cols) * width + offsetX - width * 0.05);
       const y = Math.round(((r + 0.5) / rows) * height);
       tiles.push(
-        `<text x="${x}" y="${y}" transform="rotate(-28 ${x} ${y})" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="${fontSize}" fill="rgba(255,255,255,${tileOpacity})" letter-spacing="3">${safeText}</text>`
+        `<text x="${x}" y="${y}" transform="rotate(-28 ${x} ${y})" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="${fontSize}" fill="rgba(255,255,255,${tileOpacity})" stroke="rgba(0,0,0,${(Number(tileOpacity) * 0.5).toFixed(2)})" stroke-width="1" letter-spacing="3">${safeText}</text>`
       );
     }
   }
 
-  const boxWidth = Math.min(width * 0.72, Math.max(280, safeText.length * centerTitleSize * 0.75 + 64));
-  const boxHeight = Math.round(centerTitleSize * 2.4);
-  const boxX = Math.round((width - boxWidth) / 2);
-  const boxY = Math.round((height - boxHeight) / 2);
   const cx = Math.round(width / 2);
-  const cy = Math.round(height / 2);
+  const bottomY = Math.round(height - Math.max(22, centerSubSize * 1.8));
 
   const svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
   ${tiles.join('\n  ')}
   <g opacity="${centerOpacity}">
-    <rect x="${boxX}" y="${boxY}" width="${boxWidth}" height="${boxHeight}" rx="14" fill="rgba(0,0,0,0.48)" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
-    <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="${centerTitleSize}" fill="#FFFFFF" letter-spacing="4">${safeText}</text>
-    <text x="${cx}" y="${cy + centerSubSize + 10}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="${centerSubSize}" fill="#FBBF24" letter-spacing="2">MUESTRA PROTEGIDA • FOTOTIME MX</text>
+    <text x="${cx}" y="${bottomY}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="${centerSubSize}" fill="rgba(255,255,255,0.85)" stroke="rgba(0,0,0,0.65)" stroke-width="0.8" letter-spacing="3">MUESTRA PROTEGIDA • FOTOTIME MX</text>
   </g>
 </svg>`;
 

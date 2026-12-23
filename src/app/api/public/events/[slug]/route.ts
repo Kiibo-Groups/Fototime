@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { getWhatsAppConfig } from '@/lib/settings';
+import { getWatermarkShieldConfig, getWhatsAppConfig } from '@/lib/settings';
 
 const DEFAULT_COVERS: Record<string, string> = {
   RUNNING: 'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=1200&auto=format&fit=crop&q=80',
@@ -41,6 +41,9 @@ export async function GET(
             bio: true,
             instagram: true,
             website: true,
+            watermarkMode: true,
+            watermarkText: true,
+            watermarkOpacity: true,
           },
         },
         photos: {
@@ -70,7 +73,19 @@ export async function GET(
     const runnerPackPrice = event.runnerPackPrice
       ? Number(event.runnerPackPrice)
       : fullAlbumPrice;
-    const waConfig = await getWhatsAppConfig();
+    const [waConfig, watermarkShield] = await Promise.all([
+      getWhatsAppConfig(),
+      getWatermarkShieldConfig(),
+    ]);
+
+    const resolvedWatermarkMode: 'ANTI_AI_SCAN' | 'CLASSIC' =
+      watermarkShield.policy === 'force_all'
+        ? 'ANTI_AI_SCAN'
+        : watermarkShield.policy === 'disabled'
+        ? 'CLASSIC'
+        : event.photographer.watermarkMode === 'CLASSIC'
+        ? 'CLASSIC'
+        : 'ANTI_AI_SCAN';
 
     return NextResponse.json({
       event: {
@@ -90,9 +105,13 @@ export async function GET(
           bio: event.photographer.bio || '',
           instagram: event.photographer.instagram || undefined,
           website: event.photographer.website || undefined,
+          watermarkMode: resolvedWatermarkMode,
+          watermarkText: event.photographer.watermarkText || 'FOTOTIME • PREVIEW',
+          watermarkOpacity: event.photographer.watermarkOpacity ?? 35,
           rating: 4.9,
           totalSales: 0,
         },
+        watermarkShield,
         photoCount: event.photos.length,
         pricePerPhoto,
         fullAlbumPrice,
