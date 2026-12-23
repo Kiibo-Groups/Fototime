@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { loadConnectAndInitialize, StripeConnectInstance } from '@stripe/connect-js';
+import type { StripeConnectInstance } from '@stripe/connect-js';
+import { loadConnectAndInitialize } from '@stripe/connect-js/pure';
 import {
   ConnectComponentsProvider,
   ConnectAccountOnboarding,
