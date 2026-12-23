@@ -11,6 +11,8 @@ const SETTING_DEFINITIONS: { key: string; isSecret: boolean; envFallback?: strin
   { key: 'MERCADOPAGO_WEBHOOK_SECRET', isSecret: true, envFallback: 'MERCADOPAGO_WEBHOOK_SECRET' },
   { key: 'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', isSecret: false, envFallback: 'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY' },
   { key: 'STRIPE_SECRET_KEY', isSecret: true, envFallback: 'STRIPE_SECRET_KEY' },
+  { key: 'STRIPE_WEBHOOK_SECRET', isSecret: true, envFallback: 'STRIPE_WEBHOOK_SECRET' },
+  { key: 'STRIPE_THIN_WEBHOOK_SECRET', isSecret: true, envFallback: 'STRIPE_THIN_WEBHOOK_SECRET' },
 
   // Email & WhatsApp
   { key: 'RESEND_API_KEY', isSecret: true, envFallback: 'RESEND_API_KEY' },

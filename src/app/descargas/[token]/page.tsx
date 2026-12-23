@@ -79,6 +79,21 @@ export default function DownloadsPage({
     loadOrder();
   }, [loadOrder]);
 
+  // Auto-poll briefly for Stripe webhook confirmation right after PaymentElement redirect/confirm
+  useEffect(() => {
+    if (!order || order.status !== 'PENDING' || order.gateway !== 'stripe') return;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+      if (attempts > 12) {
+        clearInterval(timer);
+        return;
+      }
+      loadOrder();
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [order, loadOrder]);
+
   const handleConfirmSandbox = async () => {
     setConfirming(true);
     try {

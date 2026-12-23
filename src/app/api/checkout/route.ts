@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
+import Stripe from 'stripe';
 import { prisma } from '@/lib/db';
 import { getFeeRates, getMercadoPagoConfig } from '@/lib/settings';
+import {
+  createDestinationPaymentIntent,
+  syncConnectedAccountReadiness,
+} from '@/lib/stripe';
 
 function getPlatformFeeRate(plan?: string | null): number {
   if (plan === 'AGENCY') return 0.035;
@@ -57,6 +62,8 @@ export async function POST(req: Request) {
                 id: true,
                 plan: true,
                 trialEndsAt: true,
+                payoutStripe: true,
+                stripeTransfersStatus: true,
               },
             },
           },
@@ -198,7 +205,126 @@ export async function POST(req: Request) {
     const baseUrl = getBaseUrl(req);
     const downloadPageUrl = `${baseUrl}/descargas/${order.downloadToken}`;
 
-    // If Mercado Pago Access Token is configured (DB or .env), create real Preference
+    // =========================================================================
+    // GATEWAY 1: STRIPE CONNECT — DESTINATION CHARGE (PaymentIntent)
+    // =========================================================================
+    if (gateway === 'stripe') {
+      const sellerStripeAccountId = primaryEvent.photographer.payoutStripe;
+      if (!sellerStripeAccountId || !sellerStripeAccountId.startsWith('acct_')) {
+        await prisma.order.update({
+          where: { id: order.id },
+          data: {
+            status: 'FAILED',
+            paymentFailureMessage: 'Fotógrafo sin cuenta Stripe Connect configurada.',
+          },
+        });
+        return NextResponse.json(
+          {
+            error:
+              'El fotógrafo de este evento aún no ha conectado su cuenta de Stripe. Elige Mercado Pago o intenta más tarde.',
+          },
+          { status: 400 }
+        );
+      }
+
+      // Strict readiness check: configuration.recipient.capabilities.stripe_balance.stripe_transfers.status === 'active'
+      let isTransfersActive = primaryEvent.photographer.stripeTransfersStatus === 'active';
+      if (!isTransfersActive) {
+        try {
+          const liveReadiness = await syncConnectedAccountReadiness(
+            primaryEvent.photographer.id,
+            sellerStripeAccountId
+          );
+          isTransfersActive = liveReadiness.isReady;
+        } catch (readinessErr) {
+          console.error('Error verifying live Stripe readiness:', readinessErr);
+        }
+      }
+
+      if (!isTransfersActive) {
+        await prisma.order.update({
+          where: { id: order.id },
+          data: {
+            status: 'FAILED',
+            paymentFailureMessage: 'stripe_transfers capability no está activa.',
+          },
+        });
+        return NextResponse.json(
+          {
+            error:
+              'El fotógrafo de este evento aún está completando su verificación de pagos en Stripe (stripe_transfers pendiente).',
+          },
+          { status: 400 }
+        );
+      }
+
+      const amountCents = Math.round(totalAmount * 100);
+      const applicationFeeCents = Math.round(platformFee * 100);
+      const itemDesc =
+        orderType === 'RUNNER_PACK' && runnerDorsal
+          ? `Paquete Todas mis fotos (#${runnerDorsal}) - ${primaryEvent.title} (${photos.length} fotos HD)`
+          : `${primaryEvent.title} (${photos.length} foto${photos.length > 1 ? 's' : ''} HD)`;
+
+      try {
+        const pi = await createDestinationPaymentIntent({
+          orderId: order.id,
+          amountCents,
+          applicationFeeCents,
+          currency: 'mxn',
+          destinationAccountId: sellerStripeAccountId,
+          customerEmail: customerEmail.toLowerCase().trim(),
+          description: itemDesc,
+          metadata: {
+            orderId: order.id,
+            eventId: primaryEvent.id,
+            photographerId: primaryEvent.photographerId,
+            orderType,
+            ...(runnerDorsal ? { runnerDorsal } : {}),
+          },
+        });
+
+        await prisma.order.update({
+          where: { id: order.id },
+          data: {
+            stripePaymentIntentId: pi.paymentIntentId,
+            gatewayPaymentId: pi.paymentIntentId,
+          },
+        });
+
+        return NextResponse.json({
+          success: true,
+          orderId: order.id,
+          downloadToken: order.downloadToken,
+          paymentIntentId: pi.paymentIntentId,
+          clientSecret: pi.clientSecret,
+          publishableKey: pi.publishableKey,
+          amountCents,
+          currency: 'mxn',
+          mode: 'stripe_elements',
+        });
+      } catch (stripeErr: unknown) {
+        const msg =
+          stripeErr instanceof Stripe.errors.StripeCardError
+            ? stripeErr.message
+            : stripeErr instanceof Error
+            ? stripeErr.message
+            : 'No se pudo iniciar el pago con Stripe.';
+
+        await prisma.order.update({
+          where: { id: order.id },
+          data: { status: 'FAILED', paymentFailureMessage: msg.slice(0, 400) },
+        });
+
+        return NextResponse.json(
+          { error: msg },
+          { status: stripeErr instanceof Stripe.errors.StripeCardError ? 402 : 502 }
+        );
+      }
+    }
+
+    // =========================================================================
+    // GATEWAY 2: MERCADO PAGO MÉXICO
+    // =========================================================================
     const mpConfig = await getMercadoPagoConfig();
     const mpAccessToken = mpConfig.accessToken;
     if (gateway === 'mercadopago' && mpAccessToken) {

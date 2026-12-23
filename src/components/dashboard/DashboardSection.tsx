@@ -30,6 +30,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/i18n/LanguageContext';
 import AntiAiPhotoShield from '@/components/AntiAiPhotoShield';
+import StripeConnectOnboarding from '@/components/dashboard/StripeConnectOnboarding';
 
 export type DashboardSectionType =
   | 'resumen'
@@ -72,6 +73,9 @@ interface DashboardOrder {
   dorsals: string[];
   itemsCount: number;
   gateway: string;
+  stripeDisputeId?: string | null;
+  stripeDisputeReason?: string | null;
+  paymentFailureMessage?: string | null;
   orderType?: string;
   runnerDorsal?: string | null;
   totalAmount: number;
@@ -329,7 +333,11 @@ export default function DashboardSection({ section }: { section: DashboardSectio
   const displayUsername = user.username || editUsername || user.email.split('@')[0];
   const publicStoreHref = `/p/${displayUsername}`;
   const trialActive = Boolean(user.trialEndsAt);
-  const mpConfigured = Boolean(user.payoutMpAcc || user.payoutStripe || user.clabe);
+  const mpConfigured = Boolean(
+    user.payoutMpAcc ||
+      (user.payoutStripe && user.stripeTransfersStatus === 'active') ||
+      user.clabe
+  );
 
   const handleActivateTrial = async () => {
     try {
@@ -898,6 +906,32 @@ export default function DashboardSection({ section }: { section: DashboardSectio
               <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </div>
+
+          {(user.stripeLastPayoutError ||
+            (user.payoutStripe && user.stripeTransfersStatus !== 'active')) && (
+            <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
+                <div>
+                  <p className="font-bold text-amber-300">
+                    {user.stripeLastPayoutError
+                      ? 'Alerta de depósito en Stripe Connect (payout.failed)'
+                      : 'Verificación de Stripe Connect pendiente'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-gray-200">
+                    {user.stripeLastPayoutError ||
+                      `Tu capacidad stripe_transfers está en "${user.stripeTransfersStatus || 'pending'}". Completa los requisitos para habilitar cobros con tarjeta.`}
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/dashboard/perfil"
+                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-black hover:bg-amber-300 transition"
+              >
+                Completar en Stripe →
+              </Link>
+            </div>
+          )}
 
           {showChecklist && (
             <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 shadow-xl">
@@ -1507,6 +1541,8 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                           ? 'bg-emerald-500/20 text-emerald-400'
                           : order.status === 'PENDING'
                           ? 'bg-amber-500/20 text-amber-300'
+                          : order.status === 'DISPUTED'
+                          ? 'bg-fuchsia-500/20 text-fuchsia-300'
                           : 'bg-red-500/20 text-red-400'
                       }`}
                     >
@@ -1584,11 +1620,18 @@ export default function DashboardSection({ section }: { section: DashboardSectio
                               ? 'bg-emerald-500/20 text-emerald-400'
                               : order.status === 'PENDING'
                               ? 'bg-amber-500/20 text-amber-300'
+                              : order.status === 'DISPUTED'
+                              ? 'bg-fuchsia-500/20 text-fuchsia-300'
                               : 'bg-red-500/20 text-red-400'
                           }`}
                         >
                           {order.status}
                         </span>
+                        {order.stripeDisputeReason && (
+                          <p className="text-[10px] text-fuchsia-300 mt-0.5">
+                            Disputa: {order.stripeDisputeReason}
+                          </p>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -1980,6 +2023,9 @@ export default function DashboardSection({ section }: { section: DashboardSectio
               </button>
             </div>
           </div>
+
+          {/* Embedded Stripe Connect Onboarding & Readiness (Accounts v2 + Connect.js) */}
+          <StripeConnectOnboarding onStatusSynced={() => refreshUser()} />
 
           <form
             onSubmit={handleSaveProfile}

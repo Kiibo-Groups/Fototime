@@ -43,7 +43,7 @@ export async function GET(
 
     const isPaid = order.status === 'PAID';
     const mpConfig = await getMercadoPagoConfig();
-    const sandboxModeAvailable = !mpConfig.accessToken;
+    const sandboxModeAvailable = order.gateway === 'mercadopago' && !mpConfig.accessToken;
 
     return NextResponse.json({
       order: {

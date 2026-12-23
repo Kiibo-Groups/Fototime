@@ -41,6 +41,40 @@ export async function getMercadoPagoConfig() {
   };
 }
 
+export async function getStripeConfig() {
+  const [dbSecret, dbPublishable, dbWebhookSecret, dbThinWebhookSecret] = await Promise.all([
+    getSystemSetting('STRIPE_SECRET_KEY'),
+    getSystemSetting('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY'),
+    getSystemSetting('STRIPE_WEBHOOK_SECRET'),
+    getSystemSetting('STRIPE_THIN_WEBHOOK_SECRET'),
+  ]);
+
+  // Prioritize environment variables (sandbox guardrail) with DB fallback
+  const secretKey = (process.env.STRIPE_SECRET_KEY?.trim() || dbSecret || '').trim();
+  const publishableKey = (
+    process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ||
+    dbPublishable ||
+    ''
+  ).trim();
+  const webhookSecret = (
+    process.env.STRIPE_WEBHOOK_SECRET?.trim() ||
+    dbWebhookSecret ||
+    ''
+  ).trim();
+  const thinWebhookSecret = (
+    process.env.STRIPE_THIN_WEBHOOK_SECRET?.trim() ||
+    dbThinWebhookSecret ||
+    webhookSecret
+  ).trim();
+
+  return {
+    secretKey,
+    publishableKey,
+    webhookSecret,
+    thinWebhookSecret,
+  };
+}
+
 export async function getFeeRates() {
   const [starter, pro, agency] = await Promise.all([
     getSystemSetting('FEE_STARTER_PCT'),

@@ -16,6 +16,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
+import StripePaymentForm from '@/components/StripePaymentForm';
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -37,6 +38,12 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<'mercadopago' | 'stripe'>('mercadopago');
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stripeSession, setStripeSession] = useState<{
+    clientSecret: string;
+    publishableKey: string;
+    downloadToken: string;
+    orderId: string;
+  } | null>(null);
 
   // Coupon state
   const [couponInput, setCouponInput] = useState('');
@@ -111,6 +118,17 @@ export default function CheckoutPage() {
         throw new Error(data.error || 'No se pudo procesar tu orden.');
       }
 
+      if (data.mode === 'stripe_elements' && data.clientSecret && data.publishableKey) {
+        setStripeSession({
+          clientSecret: data.clientSecret,
+          publishableKey: data.publishableKey,
+          downloadToken: data.downloadToken,
+          orderId: data.orderId,
+        });
+        setIsProcessing(false);
+        return;
+      }
+
       clearCart();
 
       if (data.checkoutUrl && data.checkoutUrl.startsWith('http')) {
@@ -150,6 +168,31 @@ export default function CheckoutPage() {
             </div>
           )}
 
+          {stripeSession ? (
+            <div className="mt-5 sm:mt-6 rounded-2xl border border-amber-400/30 bg-[#11131a] p-4 sm:p-6 space-y-4">
+              <div className="border-b border-white/[0.08] pb-3">
+                <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                  <CreditCard className="h-4 w-4 text-amber-400" /> Completa tu pago con tarjeta (Stripe)
+                </h2>
+                <p className="text-[11px] text-gray-400 mt-0.5">
+                  Orden <span className="font-mono text-gray-300">{stripeSession.orderId.slice(0, 8)}</span> ·{' '}
+                  {email}
+                </p>
+              </div>
+              <StripePaymentForm
+                publishableKey={stripeSession.publishableKey}
+                clientSecret={stripeSession.clientSecret}
+                totalLabel={formatCurrency(finalTotal)}
+                downloadToken={stripeSession.downloadToken}
+                onSuccess={() => {
+                  const targetToken = stripeSession.downloadToken;
+                  clearCart();
+                  router.push(`/descargas/${encodeURIComponent(targetToken)}`);
+                }}
+                onCancel={() => setStripeSession(null)}
+              />
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="mt-5 sm:mt-6 space-y-5 sm:space-y-6">
             {/* Contact Details */}
             <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-4 sm:p-6 space-y-4">
@@ -288,6 +331,7 @@ export default function CheckoutPage() {
               )}
             </button>
           </form>
+          )}
         </div>
 
         {/* Right Order Summary */}

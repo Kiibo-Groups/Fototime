@@ -61,6 +61,12 @@ interface AdminOrder {
   platformFee: number;
   netAmount: number;
   gateway: string;
+  stripePaymentIntentId?: string | null;
+  stripeRefundId?: string | null;
+  stripeDisputeId?: string | null;
+  stripeDisputeStatus?: string | null;
+  stripeDisputeReason?: string | null;
+  paymentFailureMessage?: string | null;
   orderType?: string;
   runnerDorsal?: string | null;
   status: string;
@@ -172,6 +178,7 @@ export default function AdminSection({ section }: { section: AdminSectionType })
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
   const [testingStorage, setTestingStorage] = useState(false);
   const [notifyingEventId, setNotifyingEventId] = useState<string | null>(null);
+  const [refundingOrderId, setRefundingOrderId] = useState<string | null>(null);
   const [adminCurrentPw, setAdminCurrentPw] = useState('');
   const [adminNewPw, setAdminNewPw] = useState('');
   const [adminConfirmPw, setAdminConfirmPw] = useState('');
@@ -362,6 +369,36 @@ export default function AdminSection({ section }: { section: AdminSectionType })
       showToast('success', `Orden actualizada a ${status}.`);
     } catch (err: unknown) {
       showToast('error', err instanceof Error ? err.message : 'Error al actualizar orden.');
+    }
+  };
+
+  const handleRefundStripeOrder = async (o: AdminOrder) => {
+    const confirmed = window.confirm(
+      `¿Reembolsar $${o.totalAmount} MXN en Stripe con reverse_transfer=true (recuperando la transferencia del vendedor y reembolsando la comisión)?`
+    );
+    if (!confirmed) return;
+    setRefundingOrderId(o.id);
+    try {
+      const res = await fetch(`/api/admin/orders/${o.id}/refund`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ refundApplicationFee: true, reason: 'requested_by_customer' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo reembolsar en Stripe.');
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.id === o.id
+            ? { ...item, status: 'REFUNDED', stripeRefundId: data.refundId }
+            : item
+        )
+      );
+      showToast('success', `Reembolso Stripe procesado (${data.refundId}) con reverse_transfer.`);
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al reembolsar en Stripe.');
+    } finally {
+      setRefundingOrderId(null);
     }
   };
 
@@ -1284,12 +1321,34 @@ export default function AdminSection({ section }: { section: AdminSectionType })
               </div>
 
               <div className="rounded-2xl border border-white/[0.08] bg-[#11131a] p-5 space-y-4 text-xs">
-                <h2 className="text-sm font-bold text-white border-b border-white/[0.06] pb-3">
-                  Stripe & Correo Transaccional (Resend)
-                </h2>
+                <div className="flex items-center justify-between border-b border-white/[0.06] pb-3 gap-2">
+                  <h2 className="text-sm font-bold text-white">
+                    Stripe Connect (Sandbox) & Correo (Resend)
+                  </h2>
+                  <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-[10px] font-bold text-indigo-300">
+                    Solo sk_test_ / pk_test_
+                  </span>
+                </div>
+                <div>
+                  <label className="block text-gray-300 font-semibold mb-1">
+                    Stripe Publishable Key (Sandbox pk_test_...)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="pk_test_..."
+                    value={settingsForm.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || ''}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                  />
+                </div>
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
-                    <label className="text-gray-300 font-semibold">Stripe Secret Key (Cifrado)</label>
+                    <label className="text-gray-300 font-semibold">Stripe Secret Key (Sandbox, Cifrado)</label>
                     {renderSecretBadge('STRIPE_SECRET_KEY')}
                   </div>
                   <input
@@ -1299,6 +1358,38 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                     onChange={(e) => setSettingsForm({ ...settingsForm, STRIPE_SECRET_KEY: e.target.value })}
                     className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
                   />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                      <label className="text-gray-300 font-semibold">Webhook Secret (v1/CLI)</label>
+                      {renderSecretBadge('STRIPE_WEBHOOK_SECRET')}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="whsec_... (vacío = conservar)"
+                      value={settingsForm.STRIPE_WEBHOOK_SECRET || ''}
+                      onChange={(e) =>
+                        setSettingsForm({ ...settingsForm, STRIPE_WEBHOOK_SECRET: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                      <label className="text-gray-300 font-semibold">Thin Webhook Secret (v2 opc.)</label>
+                      {renderSecretBadge('STRIPE_THIN_WEBHOOK_SECRET')}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="whsec_... (vacío = usa v1)"
+                      value={settingsForm.STRIPE_THIN_WEBHOOK_SECRET || ''}
+                      onChange={(e) =>
+                        setSettingsForm({ ...settingsForm, STRIPE_THIN_WEBHOOK_SECRET: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-3 py-2 text-white font-mono"
+                    />
+                  </div>
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
@@ -1800,7 +1891,7 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <select
                         value={o.status}
                         onChange={(e) => handleOrderStatusChange(o.id, e.target.value)}
@@ -1810,17 +1901,37 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                         <option value="PAID">PAID</option>
                         <option value="FAILED">FAILED</option>
                         <option value="REFUNDED">REFUNDED</option>
+                        <option value="DISPUTED">DISPUTED</option>
                       </select>
 
-                      <Link
-                        href={`/descargas/${o.downloadToken}`}
-                        target="_blank"
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300"
-                      >
-                        <span>Descargas</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        {o.gateway === 'stripe' &&
+                          o.stripePaymentIntentId &&
+                          (o.status === 'PAID' || o.status === 'DISPUTED') && (
+                            <button
+                              type="button"
+                              disabled={refundingOrderId === o.id}
+                              onClick={() => handleRefundStripeOrder(o)}
+                              className="rounded-lg border border-red-500/35 bg-red-500/15 px-2.5 py-1.5 text-[11px] font-bold text-red-300 disabled:opacity-50"
+                            >
+                              {refundingOrderId === o.id ? '...' : 'Reembolsar'}
+                            </button>
+                          )}
+                        <Link
+                          href={`/descargas/${o.downloadToken}`}
+                          target="_blank"
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300"
+                        >
+                          <span>Descargas</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      </div>
                     </div>
+                    {o.stripeDisputeId && (
+                      <p className="rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/30 px-2.5 py-1 text-[10px] text-fuchsia-300">
+                        Disputa Stripe ({o.stripeDisputeId}): {o.stripeDisputeReason || o.stripeDisputeStatus}
+                      </p>
+                    )}
                   </div>
                 ))
               )}
@@ -1875,17 +1986,37 @@ export default function AdminSection({ section }: { section: AdminSectionType })
                             <option value="PAID">PAID</option>
                             <option value="FAILED">FAILED</option>
                             <option value="REFUNDED">REFUNDED</option>
+                            <option value="DISPUTED">DISPUTED</option>
                           </select>
+                          {o.stripeDisputeId && (
+                            <p className="mt-1 text-[10px] text-fuchsia-300">
+                              Disputa: {o.stripeDisputeReason || o.stripeDisputeStatus}
+                            </p>
+                          )}
                         </td>
                         <td className="p-3.5">
-                          <Link
-                            href={`/descargas/${o.downloadToken}`}
-                            target="_blank"
-                            className="inline-flex items-center gap-1 text-amber-400 hover:underline"
-                          >
-                            <span>Descargas</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </Link>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {o.gateway === 'stripe' &&
+                              o.stripePaymentIntentId &&
+                              (o.status === 'PAID' || o.status === 'DISPUTED') && (
+                                <button
+                                  type="button"
+                                  disabled={refundingOrderId === o.id}
+                                  onClick={() => handleRefundStripeOrder(o)}
+                                  className="rounded-lg border border-red-500/35 bg-red-500/15 px-2.5 py-1 text-[11px] font-bold text-red-300 hover:bg-red-500/25 disabled:opacity-50"
+                                >
+                                  {refundingOrderId === o.id ? '...' : 'Reembolsar'}
+                                </button>
+                              )}
+                            <Link
+                              href={`/descargas/${o.downloadToken}`}
+                              target="_blank"
+                              className="inline-flex items-center gap-1 text-amber-400 hover:underline"
+                            >
+                              <span>Descargas</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ))

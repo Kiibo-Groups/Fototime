@@ -3,7 +3,7 @@ import { prisma } from '@/lib/db';
 import { requireAdminUser } from '@/lib/auth';
 import { OrderStatus } from '@prisma/client';
 
-const VALID_STATUSES = new Set<string>(['PENDING', 'PAID', 'FAILED', 'REFUNDED']);
+const VALID_STATUSES = new Set<string>(['PENDING', 'PAID', 'FAILED', 'REFUNDED', 'DISPUTED']);
 
 export async function PATCH(
   req: Request,

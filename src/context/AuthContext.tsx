@@ -21,6 +21,12 @@ export interface AuthUser {
   trialEndsAt?: string | null;
   payoutMpAcc?: string | null;
   payoutStripe?: string | null;
+  stripeAccountCountry?: string | null;
+  stripeTransfersStatus?: string;
+  stripeRequirementsStatus?: string | null;
+  stripeRequirementsDue?: unknown;
+  stripeLastPayoutError?: string | null;
+  stripeAccountUpdatedAt?: string | null;
 }
 
 interface AuthContextType {

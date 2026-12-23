@@ -27,6 +27,7 @@ enum OrderStatus {
   PAID
   FAILED
   REFUNDED
+  DISPUTED
 }
 
 enum PlanTier {
@@ -58,9 +59,15 @@ model User {
   watermarkMode    String        @default("ANTI_AI_SCAN") // 'ANTI_AI_SCAN' | 'CLASSIC'
   plan             PlanTier      @default(STARTER)
   trialEndsAt      DateTime?
-  payoutMpAcc      String?       // Mercado Pago Collector ID
-  payoutStripe     String?       // Stripe Connected Account ID
-  isBanned         Boolean       @default(false)
+  payoutMpAcc            String?       // Mercado Pago Collector ID
+  payoutStripe           String?       // Stripe Accounts v2 Connected Account ID (acct_...)
+  stripeAccountCountry   String?       // ISO2 country (e.g. MX, US)
+  stripeTransfersStatus  String        @default("inactive") // inactive | pending | active | restricted
+  stripeRequirementsStatus String?     // none | eventually_due | currently_due | past_due
+  stripeRequirementsDue  Json?         // Outstanding requirements snapshot
+  stripeLastPayoutError  String?       // Last payout.failed message for seller visibility
+  stripeAccountUpdatedAt DateTime?
+  isBanned               Boolean       @default(false)
   bannedReason     String?
   customStorageGb  Int?
   resetToken       String?
@@ -128,15 +135,24 @@ model Order {
   netAmount        Decimal      @default(0) @db.Decimal(10, 2)
   couponId         String?
   coupon           Coupon?      @relation(fields: [couponId], references: [id])
-  gateway          String       // 'mercadopago' | 'stripe'
-  gatewayPaymentId String?
-  orderType        String       @default("INDIVIDUAL") // 'INDIVIDUAL' | 'RUNNER_PACK' | 'FULL_ALBUM'
+  gateway               String       // 'mercadopago' | 'stripe'
+  gatewayPaymentId      String?
+  stripePaymentIntentId String?
+  stripeTransferId      String?
+  stripeRefundId        String?
+  stripeDisputeId       String?
+  stripeDisputeStatus   String?
+  stripeDisputeReason   String?
+  paymentFailureMessage String?
+  orderType             String       @default("INDIVIDUAL") // 'INDIVIDUAL' | 'RUNNER_PACK' | 'FULL_ALBUM'
   runnerDorsal     String?
   status           OrderStatus  @default(PENDING)
   downloadToken    String       @unique @default(uuid())
   items            OrderItem[]
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
+
+  @@index([stripePaymentIntentId])
 }
 
 model Coupon {
@@ -189,4 +205,12 @@ model PhotoAlertSubscription {
   @@index([eventId, notifiedAt])
   @@index([eventId, email])
   @@index([eventId, whatsapp])
+}
+
+model StripeWebhookEvent {
+  id          String   @id // Stripe event ID (evt_... or v2 evt_...) for strict idempotency
+  type        String
+  processedAt DateTime @default(now())
+
+  @@index([type])
 }
